@@ -1,13 +1,13 @@
 """
-Checks that sh_tools.ylm gives exactly what SPECFEM's src/shared/ylm.f90 gives.
+Checks that discfwi.sh.ylm gives exactly what SPECFEM's src/shared/ylm.f90 gives.
 The Fortran routines ylm() and legndr() are copied below line by line
 (only the early exits for underflow, irrelevant at degree 20, are left out).
-Run:  python tests/test_sh_tools.py
+Run:  python tests/test_sh.py
 """
 import sys, os
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import sh_tools as sh
+from discfwi import sh
 
 
 def legndr_fortran(theta, L):
@@ -87,7 +87,7 @@ def test_against_fortran():
     for _ in range(400):
         lat, lon = rng.uniform(-89.9, 89.9), rng.uniform(-180, 180)
         worst = max(worst, abs(ylm_fortran(lat, lon, 20) @ c - sh.evaluate(c, lat, lon)[0]))
-    print(f"topography (rms {sh.rms(c):.1f} km): max |SPECFEM Fortran - sh_tools| = {worst*1000:.1f} m")
+    print(f"topography (rms {sh.rms(c):.1f} km): max |SPECFEM Fortran - discfwi.sh| = {worst*1000:.1f} m")
     assert worst < 0.05   # km
 
 
@@ -113,4 +113,4 @@ if __name__ == "__main__":
     test_against_fortran()
     test_fit_recovers_model()
     test_read_write()
-    print("all sh_tools tests passed")
+    print("all sh tests passed")

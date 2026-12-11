@@ -1,5 +1,5 @@
 """
-sh_tools.py - spherical harmonics in the SPECFEM full_sh convention.
+sh.py - spherical harmonics in the SPECFEM full_sh convention.
 
 The full_sh model in SPECFEM3D_GLOBE (DATA/full_sphericalharmonic_model)
 reads 410/660 topography as .ylm files:
@@ -17,7 +17,7 @@ Coefficient order (src/shared/ylm.f90), for l = 0 .. lmax:
 with P_lm = sqrt((2l+1)/(4 pi)) * sqrt((l-m)!/(l+m)!) * P_l^m(cos colat),
 including the Condon-Shortley phase (-1)^m.
 This is the same as the real and imaginary parts of the complex,
-orthonormal Y_l^m used by scipy. test_sh_tools.py checks this against a
+orthonormal Y_l^m used by scipy. tests/test_sh.py checks this against a
 line-by-line copy of the Fortran routine.
 """
 

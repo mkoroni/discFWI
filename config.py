@@ -19,6 +19,8 @@ MW_MIN = 6.5
 MW_MAX = 7.5
 DEPTH_MAX_KM = 75.0               # shallow events, as usual for SS precursors
 MAX_EVENTS = 20                   # largest events first
+MIN_EVENT_SEPARATION_DEG = 15.0   # spread the sources: no two events closer than this
+ALWAYS_INCLUDE = []               # GCMT names to keep in any case, e.g. ["C201704282023A"]
 
 # ----------------------------------------------------------------------------
 # Step 02: data download

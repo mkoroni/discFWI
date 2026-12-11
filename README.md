@@ -8,29 +8,42 @@ projection onto spherical harmonics up to degree 20.
 The first goal is **one real-data gradient** (iteration 0) for 410 and 660 topography.
 The model update (steepest descent) comes later.
 
-## The steps
+## The pipeline
 
-| step | what | where |
-|---|---|---|
-| 01 | pick earthquakes, write `CMTSOLUTION` | laptop |
-| 02 | download data | laptop (internet) |
-| 03 | process data, write `STATIONS` | laptop |
-| — | forward run (`SAVE_FORWARD`) | Daint, see `specfem/README_specfem.md` |
-| 04 | measure time shifts, write adjoint sources | laptop |
-| — | kernel run, combine boundary kernels | Daint |
-| 05 | kernels → smoothed gradient `.ylm` + map | laptop |
+```
+ laptop                                   Daint (SPECFEM3D_GLOBE)
+ ──────                                   ───────────────────────
+ 01 select events  → CMTSOLUTION ─┐
+ 02 download data                 │
+ 03 process data   → STATIONS ────┼────→  A  forward run (SAVE_FORWARD)
+                                  │             │ OUTPUT_FILES/*.sem.ascii
+ 04 measure + adjoint sources  ←──┼─────────────┘
+          │ SEM/*.adj, STATIONS_ADJOINT
+          └───────────────────────┼────→  B  kernel run (one per phase)
+                                  │          xcombine_surf_data
+ 05 kernels → gradient .ylm    ←──┴───────── d400/d670_kernel_point.surf
+```
 
-All settings are in **`config.py`**. Every script starts with a short description of
-its input and output. Everything is written below `work/`.
+| step | what | input | output |
+|---|---|---|---|
+| 01 | pick earthquakes | GCMT NDK file | `work/events/<EV>/CMTSOLUTION` |
+| 02 | download data | CMTSOLUTION | `work/data/<EV>/raw`, `stations` |
+| 03 | process data (DISP, Z/R/T, 22–250 s) | raw data | `proc.mseed`, `stations.csv`, `STATIONS` |
+| A | forward run | CMTSOLUTION, STATIONS | `OUTPUT_FILES/*.sem.ascii` |
+| 04 | time shifts, QC, adjoint sources | data + synthetics | `SEM/*.adj`, `STATIONS_ADJOINT`, `measurements.csv` |
+| B | kernel run + combine | SEM, STATIONS_ADJOINT | `d400/d670_kernel_point.surf` |
+| 05 | smoothed gradient | .surf files | `work/kernels/gradient_d400.ylm`, `.png` |
+
+Steps A and B are described in `specfem/README_specfem.md`.
 
 ```bash
 python 01_select_events.py
 python 02_download_data.py
 python 03_process_data.py
-#   ... forward run on Daint, copy OUTPUT_FILES back ...
+#   A: forward run on Daint, copy OUTPUT_FILES back
 python 04_measure_and_adjoint.py C201704282023A S670S path/to/OUTPUT_FILES
 python 04_measure_and_adjoint.py C201704282023A S400S path/to/OUTPUT_FILES
-#   ... kernel run on Daint (one per phase), copy the .surf files back ...
+#   B: kernel run on Daint (one per phase), copy the .surf files back
 python 05_kernels_to_ylm.py 670 work/kernels/*/d670_kernel_point.surf
 python 05_kernels_to_ylm.py 400 work/kernels/*/d400_kernel_point.surf
 ```
@@ -38,11 +51,45 @@ python 05_kernels_to_ylm.py 400 work/kernels/*/d400_kernel_point.surf
 As in the 2021 paper, the S400S and S670S gradients come from separate kernel runs
 (adjoint sources from S400S windows only, or from S670S windows only).
 
+## The toolkit (`discfwi/`)
+
+The numbered scripts only read `config.py` and call the package.
+The work is done in these modules; every function takes its settings as arguments.
+
+| module | what it does | main functions |
+|---|---|---|
+| `geometry` | distance, back-azimuth, bounce point | `station_geometry`, `midpoint`, `destination` |
+| `processing` | the filter and the window taper | `bandpass`, `window_taper` |
+| `events` | GCMT → selected events → CMTSOLUTION | `load_catalog`, `select_events`, `read_cmtsolution` |
+| `data` | download, response removal, rotation | `download`, `process_event`, `read_station_table` |
+| `specfem_io` | SPECFEM files in and out | `read_synthetics`, `write_adjoint_sources`, `write_stations`, `read_surf_points` |
+| `measure` | arrivals, windows, time shift, QC | `predicted_arrival`, `measure`, `quality` |
+| `adjoint` | pyadjoint CC traveltime, T → N/E | `cc_traveltime`, `transverse_to_ne` |
+| `sh` | spherical harmonics, SPECFEM full_sh order | `ylm`, `fit`, `evaluate`, `read_ylm`, `write_ylm` |
+| `kernels` | .surf → coefficients, sum over events | `surf_to_ylm`, `total_gradient` |
+| `plotting` | maps | `map_points`, `map_ylm` |
+
+Example, in a notebook:
+
+```python
+from discfwi import sh, kernels, plotting
+c = kernels.surf_to_ylm("d670_kernel_point.surf", lmax=20, ellipticity=True)
+plotting.map_ylm(c, "S670S kernel, one event", "k670.png")
+```
+
+## Event selection
+
+`01_select_events.py` takes the largest events first (Mw 6.5–7.5, depth ≤ 75 km,
+2010–2024) and keeps an event only if it is at least `MIN_EVENT_SEPARATION_DEG`
+from every event already kept. This spreads sources, and so bounce points.
+Events in `ALWAYS_INCLUDE` are kept in any case (e.g. the Mindanao event
+C201704282023A from the bachelor thesis).
+
 ## Install (laptop)
 
 ```bash
-pip install obspy scipy matplotlib
 pip install git+https://github.com/adjtomo/pyadjoint.git
+pip install -e .              # installs discfwi and numpy, scipy, matplotlib, obspy
 ```
 
 The GCMT catalogue in NDK format comes from https://www.globalcmt.org/CMTfiles.html
@@ -52,10 +99,9 @@ The GCMT catalogue in NDK format comes from https://www.globalcmt.org/CMTfiles.h
 
 ```
 config.py                  all settings
-common.py                  small helpers (event, distance/back-azimuth/bounce point, filter)
-sh_tools.py                spherical harmonics in the SPECFEM full_sh convention
-01_select_events.py ... 05_kernels_to_ylm.py   the steps
-specfem/README_specfem.md  what to do on Daint
+01_ ... 05_*.py            the steps
+discfwi/                   the toolkit (table above)
+specfem/README_specfem.md  steps A and B on Daint
 specfem/set_parfile.sh     switches the Par_file to forward / kernel / prem_test
 specfem/job_daint.sh       Slurm job (account sm115, uenv prgenv-gnu)
 tests/                     checks, run them after any change
@@ -72,14 +118,14 @@ These were read in the SPECFEM3D_GLOBE source (devel branch, Dec 2026), not assu
   The band code (e.g. `MX`) is taken from the synthetic file names.
 - **Topography files** (`T410.dat`, `T660.dat`): `lmax`, then `(lmax+1)^2` coefficients;
   km, **positive = deeper**; evaluated at **geographic** latitude.
-  `tests/test_sh_tools.py` compares `sh_tools.py` with a line-by-line copy of SPECFEM's
+  `tests/test_sh.py` compares `discfwi/sh.py` with a line-by-line copy of SPECFEM's
   `ylm.f90`.
 - **Boundary kernels** are only computed if `SAVE_KERNELS_BOUNDARY = .true.` in
   `setup/constants.h` (compile time; off by default).
 - **`*_point.surf`** (from `xcombine_surf_data`): int32 number of points, then
   float32 x, y, z, value per point.
 
-Check against the old work: `05_kernels_to_ylm.py` applied to the old
+Check against the old work: the step-05 fit applied to the old
 `d400_kernel_point.surf` reproduces the old coefficients
 (`d400_kernel_point_1Dvs3Dt_stacks`) with a correlation of 0.99–1.00 at every degree.
 The old fit was damped at high degrees (old amplitudes 2.5× smaller at degree 20);
@@ -98,10 +144,12 @@ the new fit is a plain least-squares projection.
   kernels (the old synthetic runs had it off).
 - SPECFEM's Legendre recursion is slightly inaccurate near the poles at high order;
   for realistic topography this changes depths by less than 20 m (tested).
+- Steps 02 and 03 have not been run against real FDSN data yet.
 
 ## Tests
 
 ```bash
-python tests/test_sh_tools.py     # spherical harmonics vs SPECFEM's Fortran
+python tests/test_sh.py           # spherical harmonics vs SPECFEM's Fortran
+python tests/test_toolkit.py      # geometry, event selection, kernels + step 05
 python tests/test_pipeline.py     # toy event: steps 01 and 04 end to end
 ```

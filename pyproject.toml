@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "discfwi"
+version = "0.2.0"
+description = "Full-waveform imaging of the 410 and 660 km discontinuities with SS precursors and SPECFEM3D_GLOBE"
+requires-python = ">=3.9"
+dependencies = ["numpy", "scipy", "matplotlib", "obspy", "pyadjoint"]
+
+[tool.setuptools]
+packages = ["discfwi"]

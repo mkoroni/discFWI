@@ -23,14 +23,6 @@ TMP = "/tmp/discfwi_test"
 SHIFT = 3.0
 
 
-def destination(lat, lon, azimuth, dist):
-    """Point at distance dist (deg) and azimuth (deg) from (lat, lon), on a sphere."""
-    p1, l1, a, d = np.radians([lat, lon, azimuth, dist])
-    p2 = np.arcsin(np.sin(p1) * np.cos(d) + np.cos(p1) * np.sin(d) * np.cos(a))
-    l2 = l1 + np.arctan2(np.sin(a) * np.sin(d) * np.cos(p1), np.cos(d) - np.sin(p1) * np.sin(p2))
-    return np.degrees(p2), (np.degrees(l2) + 180) % 360 - 180
-
-
 def pulse(t, tc, period=25.0):
     x = (t - tc) / (period / 4)
     return -x * np.exp(-x**2)
@@ -49,13 +41,15 @@ cfg = cfg.replace("MAX_EVENTS = 20", "MAX_EVENTS = 1")
 open("config.py", "w").write(cfg)
 sys.path.insert(0, TMP)
 import config as C
-from common import read_event, geometry, bandpass
+from discfwi import events
+from discfwi.geometry import destination, station_geometry
+from discfwi.processing import bandpass
 
 # ---------------------------------------------------------------- step 01
 subprocess.run([sys.executable, "01_select_events.py"], check=True)
-event = sorted(os.listdir("work/events"))[0] if os.path.isdir("work/events") else None
 event = [d for d in os.listdir("work/events") if os.path.isdir(f"work/events/{d}")][0]
-t0, ev_lat, ev_lon, ev_depth = read_event(event)
+ev = events.read_cmtsolution(f"work/events/{event}/CMTSOLUTION")
+t0, ev_lat, ev_lon, ev_depth = ev.time, ev.lat, ev.lon, ev.depth_km
 print(f"event {event}: centroid {t0}, depth {ev_depth:.0f} km")
 
 # ---------------------------------------------------------------- fake stations, data, synthetics
@@ -71,7 +65,7 @@ rng = np.random.default_rng(0)
 for i, (az, dist) in enumerate([(30, 120.0), (60, 135.0), (90, 150.0)]):
     net, sta = "XX", f"S{i:02d}"
     lat, lon = destination(ev_lat, ev_lon, az, dist)
-    d, baz, mlat, mlon = geometry(ev_lat, ev_lon, lat, lon)
+    d, baz, mlat, mlon = station_geometry(ev_lat, ev_lon, lat, lon)
     t670 = prem.get_travel_times(ev_depth, d, ["S^670S"])[0].time
     tss = prem.get_travel_times(ev_depth, d, ["SS"])[0].time
     # synthetics: transverse only -> N, E
@@ -84,7 +78,7 @@ for i, (az, dist) in enumerate([(30, 120.0), (60, 135.0), (90, 150.0)]):
     obs = pulse(to, t670 + SHIFT) * 1e-6 + pulse(to, tss + SHIFT) * 2e-5 + rng.normal(0, 2e-9, to.size)
     tr = obspy.Trace(obs)
     tr.stats.update(dict(network=net, station=sta, channel="LHT", delta=1.0, starttime=t0 - 300))
-    proc += bandpass(tr)
+    proc += bandpass(tr, C.PERIOD_MIN, C.PERIOD_MAX)
     rows.append([net, sta, lat, lon, 0.0, round(d, 3), round(baz, 3), round(mlat, 3), round(mlon, 3)])
     stations_lines.append(f"{sta:<8s} {net:<4s} {lat:10.4f} {lon:10.4f} {0.0:8.1f} 0.0")
 
