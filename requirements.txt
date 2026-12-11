@@ -1,0 +1,5 @@
+numpy
+scipy
+matplotlib
+obspy
+pyadjoint @ git+https://github.com/adjtomo/pyadjoint.git
