@@ -11,10 +11,10 @@ P=DATA/Par_file
 setp(){ sed -i "s|^$1 *=.*|$1 = $2|" $P; }
 
 # ---------------------------------------------------------------- settings
-# resolution: NEX = 192 gives a shortest period of roughly 22 s
+# resolution: NEX = 256 gives a shortest period of roughly 17 s (we filter at 22 s)
 # (the mesher prints the exact value in OUTPUT_FILES/output_mesher.txt)
 # NEX must be a multiple of 16 and of 8*NPROC; ranks = 6 * NPROC_XI * NPROC_ETA
-NEX=192
+NEX=256
 NPROC=2                    # 6*2*2 = 24 ranks = 24 GPUs = 6 nodes
 
 common(){
@@ -47,10 +47,13 @@ case $MODE in
     setp SIMULATION_TYPE 1 ; setp SAVE_FORWARD .false.
     setp NCHUNKS 6 ; setp NEX_XI 64 ; setp NEX_ETA 64 ; setp NPROC_XI 1 ; setp NPROC_ETA 1
     setp MODEL 1D_isotropic_prem
+    # 6 chunks = whole Earth: ABSORBING_CONDITIONS must be .false. (SPECFEM stops otherwise)
     for p in OCEANS ELLIPTICITY TOPOGRAPHY GRAVITY ROTATION ATTENUATION ABSORBING_CONDITIONS UNDO_ATTENUATION ADIOS_ENABLED HDF5_ENABLED; do setp $p .false.; done
+    setp OUTPUT_SEISMOS_ASCII_TEXT .true.
+    setp GPU_MODE .true. ; setp GPU_RUNTIME 1
     setp RECORD_LENGTH_IN_MINUTES 15.d0 ;;
   *)
     echo "usage: set_parfile.sh forward | kernel | prem_test" ; exit 1 ;;
 esac
 
-grep -E "^(SIMULATION_TYPE|SAVE_FORWARD|NCHUNKS|NEX_XI|NEX_ETA|NPROC_XI|NPROC_ETA|MODEL|OCEANS|ELLIPTICITY|TOPOGRAPHY|GRAVITY|ROTATION|ATTENUATION|UNDO_ATTENUATION|PARTIAL_PHYS_DISPERSION_ONLY|RECORD_LENGTH_IN_MINUTES|NTSTEP_BETWEEN_OUTPUT_SAMPLE|GPU_MODE|ADIOS_ENABLED|HDF5_ENABLED) " $P
+grep -E "^(SIMULATION_TYPE|SAVE_FORWARD|NCHUNKS|NEX_XI|NEX_ETA|NPROC_XI|NPROC_ETA|MODEL|OCEANS|ELLIPTICITY|TOPOGRAPHY|GRAVITY|ROTATION|ATTENUATION|UNDO_ATTENUATION|PARTIAL_PHYS_DISPERSION_ONLY|RECORD_LENGTH_IN_MINUTES|NTSTEP_BETWEEN_OUTPUT_SAMPLE|GPU_MODE|ABSORBING_CONDITIONS|ADIOS_ENABLED|HDF5_ENABLED) " $P

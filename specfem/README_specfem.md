@@ -81,10 +81,18 @@ if nothing in `DATABASES_MPI` was overwritten in between; if unsure, rerun the f
 ```bash
 bash ~/discFWI/specfem/set_parfile.sh prem_test     # 6 GPUs, NEX 64, PREM, 15 min
 ```
-and set `--ntasks=6` in the job script for this test.
+and submit with 6 ranks and a short time limit:
+```bash
+sbatch --ntasks=6 --time=00:30:00 job_daint.sh mesh+solve
+```
+
+**If one rank stops with an error, the other ranks wait until the time limit.**
+So always give tests a short `--time`, and look at the log after a minute
+(`tail -f discFWI_<jobid>.log`). If it shows a `STOP ...` line, cancel with `scancel <jobid>`.
 
 ## Rules of thumb
 
 - ranks = 6 × NPROC_XI × NPROC_ETA = `--ntasks` (one GPU each)
 - NEX must be a multiple of 16 and of 8 × NPROC
 - shortest period ≈ 17 s × 256 / NEX (the mesher prints the exact value)
+- NCHUNKS = 6 (whole Earth) needs `ABSORBING_CONDITIONS = .false.`
