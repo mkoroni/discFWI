@@ -51,6 +51,15 @@ From the NEX 64 test on 6 GPUs (7 s). Scaled to NEX 256 on 24 GPUs (6 nodes),
 Cheaper: NEX 192 (about 2.4× cheaper; shortest period ~23 s, so filter from 25 s),
 or fewer events.
 
+**Allocation:** 70 node hours until 31 Dec 2026, then 1046 until 31 Mar 2027.
+
+| when | what | node hours |
+|---|---|---|
+| December | Mindanao end to end: forward, S400S and S670S kernels. Measures the real cost. | ~10–15 |
+| by 13 Jan | SSA abstract: stacks, time shifts, first single-event kernels | 0 |
+| January–February | 15–20 events: the first real-data gradient | ~150–300 |
+| March | model update and iteration 1: does the misfit go down? | ~150–300 |
+
 ## Open decisions (Maria)
 
 - **Window and band.** ±20 s with 22–250 s (as in 2021) underestimates time shifts
