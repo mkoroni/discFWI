@@ -8,6 +8,8 @@ projection onto spherical harmonics up to degree 20.
 The first goal is **one real-data gradient** (iteration 0) for 410 and 660 topography.
 The model update (steepest descent) comes later.
 
+**Status and next steps: [PLAN.md](PLAN.md).**
+
 ## The pipeline
 
 ```
@@ -158,4 +160,9 @@ python tests/test_sh.py           # spherical harmonics vs SPECFEM's Fortran
 python tests/test_toolkit.py      # geometry, event selection, kernels + step 05
 python tests/test_pipeline.py     # toy event: steps 01 and 04 end to end
 python tests/test_specfem_output.py   # step 04 on real SPECFEM output (runs/prem_test)
+```
+
+`runs/prem_test` (CPU) and `runs/prem_test_gpu` (GPU) agree to 2e-5:
+```bash
+python -c "import numpy as np; a=np.loadtxt('runs/prem_test/IU.ANMO.MXZ.sem.ascii'); b=np.loadtxt('runs/prem_test_gpu/IU.ANMO.MXZ.sem.ascii'); print(abs(a-b).max()/abs(a).max())"
 ```
