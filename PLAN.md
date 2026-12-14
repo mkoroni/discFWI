@@ -15,15 +15,13 @@ plus real precursor time shifts from one or two events is enough.
   arrivals match PREM travel times; GPU and CPU seismograms agree to 2e-5;
   GPU 7 s, CPU 23 min.
 - Step 04 runs on real SPECFEM output (two bugs found and fixed).
+- Daint build ready for kernels: `SAVE_KERNELS_BOUNDARY = .true.`; full_sh starting model
+  S20RTS + CRUST2.0 with flat 410 and 660 (`T410.dat`, `T660.dat` = zeros).
 
 ## Now
 
 1. **Laptop:** steps 01–03 for one event, Mindanao 2017 (`C201704282023A`).
    First contact with real FDSN data: expect bugs, send the output.
-2. **Daint:** `SAVE_KERNELS_BOUNDARY = .true.` in `setup/constants.h`
-   (recompile inside the uenv if not); `T410.dat` and `T660.dat` in
-   `DATA/full_sphericalharmonic_model` all zeros (flat starting discontinuities).
-
 ## Next
 
 3. Forward run for Mindanao: `set_parfile.sh forward`, NEX 256, 24 GPUs.
