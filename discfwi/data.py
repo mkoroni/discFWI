@@ -6,18 +6,31 @@ import glob
 import os
 import numpy as np
 import obspy
-from .geometry import station_geometry
+from .geometry import station_geometry, midpoint, in_region
 from .processing import bandpass
 
 PRE_FILT = (1 / 500.0, 1 / 350.0, 1 / 15.0, 1 / 10.0)   # Hz, taper for the response removal
 
 
-def download(event, out_dir, dist_min, dist_max, record_minutes, channels, providers=None):
-    """All stations dist_min-dist_max deg from the event; mseed to out_dir/raw,
-    StationXML to out_dir/stations. Uses ObsPy's MassDownloader."""
-    from obspy.clients.fdsn.mass_downloader import CircularDomain, Restrictions, MassDownloader
-    domain = CircularDomain(latitude=event.lat, longitude=event.lon,
-                            minradius=dist_min, maxradius=dist_max)
+def bounce_point_domain(event, dist_min, dist_max, region):
+    """ObsPy download domain: stations dist_min-dist_max deg from the event
+    whose SS bounce point (half-way) lies in region; region None = all."""
+    from obspy.clients.fdsn.mass_downloader import CircularDomain
+
+    class BouncePointDomain(CircularDomain):
+        def is_in_domain(self, latitude, longitude):
+            return in_region(*midpoint(event.lat, event.lon, latitude, longitude), region)
+
+    cls = CircularDomain if region is None else BouncePointDomain
+    return cls(latitude=event.lat, longitude=event.lon, minradius=dist_min, maxradius=dist_max)
+
+
+def download(event, out_dir, dist_min, dist_max, record_minutes, channels, providers=None, region=None):
+    """Stations dist_min-dist_max deg from the event (and, if region is given,
+    with the SS bounce point inside it); mseed to out_dir/raw, StationXML to
+    out_dir/stations. Uses ObsPy's MassDownloader."""
+    from obspy.clients.fdsn.mass_downloader import Restrictions, MassDownloader
+    domain = bounce_point_domain(event, dist_min, dist_max, region)
     restrictions = Restrictions(
         starttime=event.time - 300,                  # 5 min of noise before the event
         endtime=event.time + record_minutes * 60,
@@ -53,9 +66,10 @@ def process_station(st, inv, t0, baz, period_min, period_max, dt):
     return st
 
 
-def process_event(event, data_dir, period_min, period_max, dt):
+def process_event(event, data_dir, period_min, period_max, dt, region=None):
     """
-    Process every station in data_dir/raw (one location code and band each).
+    Process every station in data_dir/raw (one location code and band each);
+    with a region, only stations whose SS bounce point lies inside it.
     Writes data_dir/proc.mseed and data_dir/stations.csv.
     Returns the station rows and a dict {reason: count} of skipped stations.
     """
@@ -74,6 +88,8 @@ def process_event(event, data_dir, period_min, period_max, dt):
         try:
             c = inv.get_coordinates(st[0].id, st[0].stats.starttime)
             dist, baz, mid_lat, mid_lon = station_geometry(event.lat, event.lon, c["latitude"], c["longitude"])
+            if not in_region(mid_lat, mid_lon, region):
+                raise LookupError("bounce point outside region")
             st = process_station(st, inv, event.time, baz, period_min, period_max, dt)
             if len(st.select(component="T")) != 1:
                 raise ValueError("no transverse component")
@@ -85,7 +101,8 @@ def process_event(event, data_dir, period_min, period_max, dt):
                          dist_deg=round(dist, 3), baz_deg=round(baz, 3),
                          mid_lat=round(mid_lat, 3), mid_lon=round(mid_lon, 3)))
 
-    out.write(os.path.join(data_dir, "proc.mseed"), format="MSEED")
+    if len(out):
+        out.write(os.path.join(data_dir, "proc.mseed"), format="MSEED")
     write_station_table(os.path.join(data_dir, "stations.csv"), rows)
     return rows, skipped
 

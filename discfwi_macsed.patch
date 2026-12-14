@@ -1,0 +1,15 @@
+diff --git a/specfem/set_parfile.sh b/specfem/set_parfile.sh
+index d4f1cbd..10f9f7a 100644
+--- a/specfem/set_parfile.sh
++++ b/specfem/set_parfile.sh
+@@ -8,7 +8,9 @@
+ 
+ MODE=$1
+ P=DATA/Par_file
+-setp(){ sed -i "s|^$1 *=.*|$1 = $2|" $P; }
++# setp NAME VALUE: replace the line "NAME = ..." in the Par_file.
++# (sed -i.bak works with both Linux sed (Daint) and macOS sed; the .bak copy is removed)
++setp(){ sed -i.bak "s|^$1 *=.*|$1 = $2|" $P && rm -f $P.bak; }
+ 
+ # ---------------------------------------------------------------- settings
+ # resolution: NEX = 256 gives a shortest period of roughly 17 s (we filter at 22 s)

@@ -8,7 +8,9 @@
 
 MODE=$1
 P=DATA/Par_file
-setp(){ sed -i "s|^$1 *=.*|$1 = $2|" $P; }
+# setp NAME VALUE: replace the line "NAME = ..." in the Par_file.
+# (sed -i.bak works with both Linux sed (Daint) and macOS sed; the .bak copy is removed)
+setp(){ sed -i.bak "s|^$1 *=.*|$1 = $2|" $P && rm -f $P.bak; }
 
 # ---------------------------------------------------------------- settings
 # resolution: NEX = 256 gives a shortest period of roughly 17 s (we filter at 22 s)
@@ -33,6 +35,11 @@ common(){
   setp ADIOS_ENABLED .false. ; setp HDF5_ENABLED .false.
   setp GPU_MODE .true. ; setp GPU_RUNTIME 1
   setp GPU_PLATFORM '*' ; setp GPU_DEVICE '*'   # CUDA matches GPU_DEVICE against the GPU name; '*' = any (GH200 is not 'Tesla')
+  # memory per MPI rank for UNDO_ATTENUATION (SPECFEM's Par_file advice for GPU runs:
+  # use 100 % of an estimate of the FREE memory). One rank per GH200 module; 60 GB is
+  # deliberately below what one module has. Check once on a compute node with: free -g
+  setp PERCENT_OF_MEM_TO_USE_PER_CORE 100.d0
+  setp MEMORY_INSTALLED_PER_CORE_IN_GB 60.d0
 }
 
 case $MODE in
@@ -57,4 +64,4 @@ case $MODE in
     echo "usage: set_parfile.sh forward | kernel | prem_test" ; exit 1 ;;
 esac
 
-grep -E "^(SIMULATION_TYPE|SAVE_FORWARD|NCHUNKS|NEX_XI|NEX_ETA|NPROC_XI|NPROC_ETA|MODEL|OCEANS|ELLIPTICITY|TOPOGRAPHY|GRAVITY|ROTATION|ATTENUATION|UNDO_ATTENUATION|PARTIAL_PHYS_DISPERSION_ONLY|RECORD_LENGTH_IN_MINUTES|NTSTEP_BETWEEN_OUTPUT_SAMPLE|GPU_MODE|GPU_DEVICE|ABSORBING_CONDITIONS|ADIOS_ENABLED|HDF5_ENABLED) " $P
+grep -E "^(SIMULATION_TYPE|SAVE_FORWARD|NCHUNKS|NEX_XI|NEX_ETA|NPROC_XI|NPROC_ETA|MODEL|OCEANS|ELLIPTICITY|TOPOGRAPHY|GRAVITY|ROTATION|ATTENUATION|UNDO_ATTENUATION|PARTIAL_PHYS_DISPERSION_ONLY|RECORD_LENGTH_IN_MINUTES|NTSTEP_BETWEEN_OUTPUT_SAMPLE|GPU_MODE|GPU_DEVICE|ABSORBING_CONDITIONS|MEMORY_INSTALLED_PER_CORE_IN_GB|PERCENT_OF_MEM_TO_USE_PER_CORE|ADIOS_ENABLED|HDF5_ENABLED) " $P

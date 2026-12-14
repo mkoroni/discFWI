@@ -32,7 +32,8 @@ The model update (steepest descent) comes later.
 | 01 | pick earthquakes | GCMT NDK file | `work/events/<EV>/CMTSOLUTION` |
 | 02 | download data | CMTSOLUTION | `work/data/<EV>/raw`, `stations` |
 | 03 | process data (DISP, Z/R/T, 22–250 s) | raw data | `proc.mseed`, `stations.csv`, `STATIONS` |
-| 03b | are the precursors visible? SS-aligned stacks (data only) | `proc.mseed` | `precursor_stack.png` |
+| 03b | are the precursors visible? SS-aligned stacks (data only) | `proc.mseed` | `precursor_stack.png`, `stacks/all_events.png` |
+| 03c | simulation list, bounce-point coverage, SPECFEM inputs | processed events | `simulation_list.csv`, `coverage.png`, `specfem_inputs/` |
 | A | forward run | CMTSOLUTION, STATIONS | `OUTPUT_FILES/*.sem.ascii` |
 | 04 | time shifts, QC, adjoint sources | data + synthetics | `SEM/*.adj`, `STATIONS_ADJOINT`, `measurements.csv` |
 | B | kernel run + combine | SEM, STATIONS_ADJOINT | `d400/d670_kernel_point.surf` |
@@ -44,7 +45,8 @@ Steps A and B are described in `specfem/README_specfem.md`.
 python 01_select_events.py
 python 02_download_data.py
 python 03_process_data.py
-python 03b_check_precursors.py C201704282023A     # data only, no SPECFEM
+python 03b_check_precursors.py all                # data only, no SPECFEM
+python 03c_simulation_list.py                     # which events to run, in which order
 #   A: forward run on Daint, copy OUTPUT_FILES back
 python 04_measure_and_adjoint.py C201704282023A S670S path/to/OUTPUT_FILES
 python 04_measure_and_adjoint.py C201704282023A S400S path/to/OUTPUT_FILES
@@ -82,6 +84,43 @@ c = kernels.surf_to_ylm("d670_kernel_point.surf", lmax=20, ellipticity=True)
 plotting.map_ylm(c, "S670S kernel, one event", "k670.png")
 ```
 
+## Target region
+
+`REGION` in `config.py` is a circle (centre latitude, centre longitude, radius).
+Only SS bounce points inside it are used: step 01 keeps events at the right
+distance from the region, step 02 downloads only stations whose bounce point lies
+inside, and step 03 drops any other station. The default is the NW Pacific
+(48°N 160°E, radius 15°: Japan, Kurils, Kamchatka, western Aleutians).
+`REGION = None` uses the whole Earth.
+
+## Precursor stacks (step 03b)
+
+Step 03b follows the established SS-precursor stacking of Shearer (1993, GJI 115,
+878–904) and Flanagan & Shearer (1998, JGR 103, 2673–2692):
+
+1. Transverse component, shallow events, 110–160°, filtered to 22–75 s
+   (`STACK_PERIOD_MAX`): this removes long-period SS sidelobes from the precursor window.
+2. SS picked (largest peak within ±20 s of PREM), then aligned by cross-correlation
+   with the event's own stacked SS pulse (three passes, sub-sample).
+   Polarity and amplitude are normalised to SS.
+3. Traces dropped if SS signal-to-noise < 3 (`SS_SNR_MIN`) or SS correlation < 0.8 (`SS_CC_MIN`).
+4. Stacked along PREM moveout for S400S and S670S, referenced to 140° and 30 km source depth:
+   per event, all events, and in common-midpoint caps of 10° radius (`CAP_RADIUS`).
+5. SdS–SS times measured by cross-correlating the stacked SS pulse (±15 s) with the
+   stacked precursor, within ±15 s of PREM. The SS pulse comes from the stack without
+   moveout; in a moveout-corrected stack, SS is smeared.
+6. Uncertainty: bootstrap resampling of traces (`N_BOOTSTRAP`).
+   Detection: compared with null stacks that give every trace a random polarity
+   (coherent precursors cancel, noise stays; cf. Korenaga 2013, GJI 195). "Seen" means p < 0.05.
+
+Residual = observed minus PREM SdS–SS time. Negative = earlier = deeper reflector.
+No crust or 3-D velocity corrections yet, so residuals are not yet topography.
+
+Tested on fake data with known answers (`tests/test_precursor_stack.py`): SS alignment to
+0.1 s, a ±4 s 660 pattern recovered in caps to within about 0.4 s, and no detections
+in data without precursors. Known limit: a 4 s 660 signal leaks about 0.4 s into the
+410 measurement at these periods. Caps that straddle a sharp change average across it.
+
 ## Event selection
 
 `01_select_events.py` takes the largest events first (Mw 6.5–7.5, depth ≤ 75 km,
@@ -108,6 +147,7 @@ config.py                  all settings
 discfwi/                   the toolkit (table above)
 specfem/README_specfem.md  steps A and B on Daint
 specfem/set_parfile.sh     switches the Par_file to forward / kernel / prem_test
+specfem/make_run.sh        makes one run folder per event on Daint
 specfem/job_daint.sh       Slurm job (account sm115, uenv prgenv-gnu)
 tests/                     checks, run them after any change
 ```
@@ -164,6 +204,8 @@ python tests/test_toolkit.py      # geometry, event selection, kernels + step 05
 python tests/test_pipeline.py     # toy event: steps 01 and 04 end to end
 python tests/test_specfem_output.py   # step 04 on real SPECFEM output (runs/prem_test)
 python tests/test_precursor_stack.py  # step 03b finds known precursors in noisy fake data
+python tests/test_region.py           # region selection, multi-event stacks, simulation list
+bash tests/test_make_run.sh           # run folders for Daint, on a fake SPECFEM folder
 ```
 
 `runs/prem_test` (CPU) and `runs/prem_test_gpu` (GPU) agree to 2e-5:

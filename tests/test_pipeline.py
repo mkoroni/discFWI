@@ -34,10 +34,24 @@ shutil.copytree(REPO, TMP, ignore=shutil.ignore_patterns(".git", "work"))
 os.chdir(TMP)
 ndk = os.path.join(os.path.dirname(obspy.__file__), "io", "ndk", "tests", "data", "multiple_events.ndk")
 cfg = open("config.py").read()
-cfg = cfg.replace('GCMT_NDK = "gcmt/catalog.ndk"', f'GCMT_NDK = "{ndk}"')
-cfg = cfg.replace('START_TIME = "2010-01-01"', 'START_TIME = "2000-01-01"')
-cfg = cfg.replace("MW_MIN = 6.5", "MW_MIN = 4.0").replace("DEPTH_MAX_KM = 75.0", "DEPTH_MAX_KM = 700.0")
-cfg = cfg.replace("MAX_EVENTS = 20", "MAX_EVENTS = 1")
+import re
+
+
+def setting(name, value):
+    """Replace the line 'NAME = ...' in config.py (keeps the tests independent of the defaults)."""
+    global cfg
+    cfg, n = re.subn(rf"^{name} = .*$", f"{name} = {value}", cfg, flags=re.M)
+    assert n == 1, name
+
+
+setting("GCMT_NDK", repr(ndk))
+setting("START_TIME", '"2000-01-01"')
+setting("END_TIME", '"2030-01-01"')
+setting("MW_MIN", "4.0")
+setting("DEPTH_MAX_KM", "700.0")
+setting("MAX_EVENTS", "1")
+setting("ALWAYS_INCLUDE", "[]")
+setting("REGION", "None")
 open("config.py", "w").write(cfg)
 sys.path.insert(0, TMP)
 import config as C

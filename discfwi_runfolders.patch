@@ -1,0 +1,335 @@
+diff --git a/.gitignore b/.gitignore
+index dfacfcd..313a318 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -2,3 +2,7 @@ work/
+ __pycache__/
+ *.pyc
+ .DS_Store
++gcmt/
++*.patch
++synthetics/
++*.tar.gz
+diff --git a/PLAN.md b/PLAN.md
+index f394a8c..cb15063 100644
+--- a/PLAN.md
++++ b/PLAN.md
+@@ -22,13 +22,17 @@ plus real precursor time shifts from one or two events is enough.
+ - Daint build ready for kernels: `SAVE_KERNELS_BOUNDARY = .true.`; full_sh starting model
+   S20RTS + CRUST2.0 with flat 410 and 660 (`T410.dat`, `T660.dat` = zeros).
+ 
+-## Now
++## Now (focus: four events)
+ 
+-1. **Laptop:** NW Pacific, first batch of about 10 events (2010–2020, Mw 6.5–7.5,
+-   Mindanao 2017 included). `config.py` is set for it. Run steps 01, 02, 03,
+-   then `03b ... all` and `03c`. Send the printed output, `work/stacks/all_events.png`
+-   and `work/coverage.png`. Step 02 may take one to two hours.
+-2. **Decide with Christine (Thursday):** region; her event selections and measured depths.
++1. **Laptop:** apply the stacking patch, `python 03b_check_precursors.py all`.
++   Send `work/stacks/all_events.png` and `caps.png`. First real-data figure.
++2. **Daint:** forward runs for the four events with most stations, one run folder each
++   (`specfem/make_run.sh`, see `specfem/README_specfem.md`), about 4–8 node hours:
++   C201006121926A (256 stations), C201704282023A (226), C201404131236A (91), C202006181249A (73).
++3. **Laptop:** step 04 on their synthetics: real time shifts, window bias on real data.
++4. Meier comparison run: the December go/no-go.
++
++More events, cap maps and kernels wait until step 3 shows signal.
+ 
+ ## Next
+ 
+diff --git a/README.md b/README.md
+index 0ac922a..c42fc3a 100644
+--- a/README.md
++++ b/README.md
+@@ -147,6 +147,7 @@ config.py                  all settings
+ discfwi/                   the toolkit (table above)
+ specfem/README_specfem.md  steps A and B on Daint
+ specfem/set_parfile.sh     switches the Par_file to forward / kernel / prem_test
++specfem/make_run.sh        makes one run folder per event on Daint
+ specfem/job_daint.sh       Slurm job (account sm115, uenv prgenv-gnu)
+ tests/                     checks, run them after any change
+ ```
+@@ -204,6 +205,7 @@ python tests/test_pipeline.py     # toy event: steps 01 and 04 end to end
+ python tests/test_specfem_output.py   # step 04 on real SPECFEM output (runs/prem_test)
+ python tests/test_precursor_stack.py  # step 03b finds known precursors in noisy fake data
+ python tests/test_region.py           # region selection, multi-event stacks, simulation list
++bash tests/test_make_run.sh           # run folders for Daint, on a fake SPECFEM folder
+ ```
+ 
+ `runs/prem_test` (CPU) and `runs/prem_test_gpu` (GPU) agree to 2e-5:
+diff --git a/specfem/README_specfem.md b/specfem/README_specfem.md
+index 9df76bb..1c89840 100644
+--- a/specfem/README_specfem.md
++++ b/specfem/README_specfem.md
+@@ -26,55 +26,81 @@ exit                                                         # before sbatch
+    ```bash
+    head -3 DATA/full_sphericalharmonic_model/T410.dat   # 20, then zeros
+    ```
+-4. **Memory for UNDO_ATTENUATION.** In the Par_file, set
+-   `PERCENT_OF_MEM_TO_USE_PER_CORE = 100.d0` and
+-   `MEMORY_INSTALLED_PER_CORE_IN_GB` to the free host memory **per rank**
+-   (one rank per GH200; check `free -g` on a compute node and divide by 4).
++4. **Memory for UNDO_ATTENUATION.** `set_parfile.sh` sets
++   `PERCENT_OF_MEM_TO_USE_PER_CORE = 100.d0` and `MEMORY_INSTALLED_PER_CORE_IN_GB = 60.d0`
++   (per MPI rank, one rank per GH200). Check once on a compute node with `free -g`
++   (4 ranks per node) and lower the value in `set_parfile.sh` if needed.
+ 
+-## Per event
++## Per event: one run folder each
+ 
++Every event runs in its own folder under `/ritom/scratch/cscs/mkoroni/discfwi_runs/`,
++so no run overwrites another. `make_run.sh` makes the folder; you start the job.
++
++**1. Copy the event inputs from the laptop to Daint** (on the laptop, in `discFWI_clean`):
+ ```bash
+-cd ~/specfem3d_globe
+-cp ~/discFWI/work/events/<EVENT>/CMTSOLUTION DATA/
+-cp ~/discFWI/work/events/<EVENT>/STATIONS    DATA/
++scp -r work/specfem_inputs daint:~/discfwi_inputs
+ ```
++(without the `daint` shortcut: `scp -r -J mkoroni@ela.cscs.ch work/specfem_inputs mkoroni@daint.alps.cscs.ch:~/discfwi_inputs`)
+ 
+-**1. Forward run** (saves what the kernel run needs):
++**2. Make the run folders** (on Daint):
+ ```bash
+-bash ~/discFWI/specfem/set_parfile.sh forward
+-sbatch ~/discFWI/specfem/job_daint.sh mesh+solve    # later events: "solve" (same mesh)
++cd ~/discFWI
++git pull
++bash specfem/make_run.sh ~/discfwi_inputs/C201704282023A
+ ```
+-Check `OUTPUT_FILES/output_mesher.txt` (shortest period) and `output_solver.txt`.
++It prints the Par_file settings and, at the end, the exact `sbatch` command.
++Do the same for each event.
+ 
+-**2. Adjoint sources** (laptop): copy `OUTPUT_FILES/*.sem.ascii` over, then
++**3. Start each run** from outside the uenv, with the command the script printed:
+ ```bash
+-python 04_measure_and_adjoint.py <EVENT> S670S path/to/OUTPUT_FILES
++cd /ritom/scratch/cscs/mkoroni/discfwi_runs/C201704282023A
++sbatch --job-name=fwd_C201704282023A ~/discFWI/specfem/job_daint.sh mesh+solve
+ ```
+-Copy back to Daint:
++
++**4. Check it**:
+ ```bash
+-rm -rf SEM && cp -r <...>/work/adjoint/<EVENT>/S670S/SEM SEM
+-cp <...>/work/adjoint/<EVENT>/S670S/STATIONS_ADJOINT DATA/
++squeue -u $USER
++tail -5 discFWI_*.log
++tail -3 OUTPUT_FILES/output_solver.txt
+ ```
++A `STOP` line in the log means: `scancel <jobid>` and send the log.
++The last line of `output_solver.txt` should say the simulation ended.
+ 
+-**3. Kernel run** (same mesh, no mesher):
++**5. Bring the synthetics to the laptop** (they are large, so pack them first; on Daint):
+ ```bash
+-bash ~/discFWI/specfem/set_parfile.sh kernel
+-sbatch ~/discFWI/specfem/job_daint.sh solve
++cd /ritom/scratch/cscs/mkoroni/discfwi_runs/C201704282023A
++tar czf synthetics_C201704282023A.tar.gz OUTPUT_FILES/*.sem.ascii OUTPUT_FILES/output_solver.txt
++```
++then on the laptop:
++```bash
++scp daint:/ritom/scratch/cscs/mkoroni/discfwi_runs/C201704282023A/synthetics_C201704282023A.tar.gz .
++mkdir -p synthetics/C201704282023A
++tar xzf synthetics_C201704282023A.tar.gz -C synthetics/C201704282023A
++python 04_measure_and_adjoint.py C201704282023A S670S synthetics/C201704282023A/OUTPUT_FILES
+ ```
+-`output_solver.txt` ends with the maximum values of the d400 and d670 kernels.
+ 
+-**4. Collect the boundary kernels into one file each:**
++## Kernel run (later, same run folder)
++
++After step 04 has made the adjoint sources for one phase (laptop: `work/adjoint/<EVENT>/<PHASE>/`),
++copy `SEM/` and `STATIONS_ADJOINT` into the event's run folder on Daint, then in that folder:
++```bash
++cp -r <copied>/SEM/* SEM/
++cp <copied>/STATIONS_ADJOINT DATA/
++bash ~/discFWI/specfem/set_parfile.sh kernel
++sbatch --job-name=krn_<EVENT> ~/discFWI/specfem/job_daint.sh solve
++```
++Then collect the boundary kernels into one file each:
+ ```bash
+-mkdir -p KERNELS_<EVENT>_S670S
+-./bin/xcombine_surf_data all d400_kernel 400 DATABASES_MPI KERNELS_<EVENT>_S670S 1 0
+-./bin/xcombine_surf_data all d670_kernel 670 DATABASES_MPI KERNELS_<EVENT>_S670S 1 0
++mkdir -p KERNELS_<PHASE>
++./bin/xcombine_surf_data all d400_kernel 400 DATABASES_MPI KERNELS_<PHASE> 1 0
++./bin/xcombine_surf_data all d670_kernel 670 DATABASES_MPI KERNELS_<PHASE> 1 0
+ ```
+ Arguments: slices (`all`), kernel name, surface, input folder, output folder,
+ 1 = high resolution (all GLL points), 0 = 2-D array.
+ Output: `d400_kernel_point.surf`, `d670_kernel_point.surf` → laptop, step 05.
+ 
+-Repeat 2–4 with `S400S` for the 410 gradient (the forward run can be reused only
+-if nothing in `DATABASES_MPI` was overwritten in between; if unsure, rerun the forward).
++For the second phase, rerun the forward run first (the kernel run may change what
++the forward run saved), or make a second run folder for that phase.
+ 
+ ## Quick check of a new build
+ 
+diff --git a/specfem/make_run.sh b/specfem/make_run.sh
+new file mode 100644
+index 0000000..cfbfc2d
+--- /dev/null
++++ b/specfem/make_run.sh
+@@ -0,0 +1,83 @@
++#!/bin/bash
++# =============================================================================
++# make_run.sh - make one SPECFEM run folder for one earthquake (on Daint).
++#
++# Why: SPECFEM writes its results into the folder it runs in. If all events ran
++# in the same folder, each event would overwrite the one before (including the
++# saved forward wavefield that the kernel run needs later). So every event gets
++# its own folder. The big things (the programs, the Earth model) are only LINKED,
++# not copied, so a run folder stays small until the run fills it.
++#
++# Usage (on Daint):
++#     bash ~/discFWI/specfem/make_run.sh  FOLDER
++# where FOLDER holds the event's CMTSOLUTION and STATIONS
++# (step 03c writes these folders on the laptop: work/specfem_inputs/<EVENT>/).
++#
++# Example:
++#     bash ~/discFWI/specfem/make_run.sh  ~/discfwi_inputs/C201704282023A
++#
++# The script does NOT start the job. At the end it prints the command that does.
++# =============================================================================
++
++# ---- 1. where things are on Daint (change these two lines if folders move) ---
++# (the ${X:-...} form only lets the test in tests/ use other folders; on Daint
++#  these two paths are used as written)
++SPECFEM=${SPECFEM:-/ritom/scratch/cscs/mkoroni/specfem3d_globe}   # the compiled SPECFEM
++RUNS=${RUNS:-/ritom/scratch/cscs/mkoroni/discfwi_runs}            # run folders are made in here
++
++# ---- 2. the input -------------------------------------------------------------
++INPUT=$1                                  # folder with CMTSOLUTION and STATIONS
++HERE=$(cd "$(dirname "$0")" && pwd)       # this script's folder (discFWI/specfem)
++
++if [ -z "$INPUT" ]; then
++  echo "usage: bash make_run.sh FOLDER   (FOLDER has CMTSOLUTION and STATIONS)"
++  exit 1
++fi
++INPUT=$(cd "$INPUT" && pwd)               # full path, so it still works after we cd
++EVENT=$(basename "$INPUT")                # the folder name is the event name
++RUN=$RUNS/$EVENT
++
++# stop early, with a clear message, if something is missing
++for f in CMTSOLUTION STATIONS; do
++  if [ ! -f "$INPUT/$f" ]; then echo "missing: $INPUT/$f"; exit 1; fi
++done
++if [ ! -x "$SPECFEM/bin/xspecfem3D" ]; then
++  echo "SPECFEM not compiled? missing: $SPECFEM/bin/xspecfem3D"; exit 1
++fi
++if [ -e "$RUN" ]; then
++  echo "already exists: $RUN"
++  echo "(rename or remove it first, if you really want to start this event again)"
++  exit 1
++fi
++
++# ---- 3. make the run folder ---------------------------------------------------
++mkdir -p "$RUN/DATA" "$RUN/OUTPUT_FILES" "$RUN/DATABASES_MPI" "$RUN/SEM"
++cd "$RUN"
++
++# the programs: a link to SPECFEM's bin folder
++ln -s "$SPECFEM/bin" bin
++
++# the Earth model and other inputs: link everything in SPECFEM's DATA folder ...
++for f in "$SPECFEM"/DATA/*; do
++  name=$(basename "$f")
++  case $name in
++    Par_file|CMTSOLUTION|STATIONS|STATIONS_ADJOINT) ;;   # ... except these four
++    *) ln -s "$f" "DATA/$name" ;;
++  esac
++done
++
++# ... because these are different for every event: copy them in
++cp "$SPECFEM/DATA/Par_file" DATA/Par_file
++cp "$INPUT/CMTSOLUTION"     DATA/CMTSOLUTION
++cp "$INPUT/STATIONS"        DATA/STATIONS
++
++# ---- 4. Par_file settings for a forward run ------------------------------------
++echo "Par_file settings for $EVENT:"
++bash "$HERE/set_parfile.sh" forward
++
++# ---- 5. what to do next --------------------------------------------------------
++NSTA=$(wc -l < DATA/STATIONS)
++echo
++echo "Run folder ready: $RUN  ($NSTA stations)"
++echo "Start it from OUTSIDE the uenv with:"
++echo "    cd $RUN && sbatch --job-name=fwd_$EVENT $HERE/job_daint.sh mesh+solve"
+diff --git a/specfem/set_parfile.sh b/specfem/set_parfile.sh
+index 1129626..d4f1cbd 100644
+--- a/specfem/set_parfile.sh
++++ b/specfem/set_parfile.sh
+@@ -33,6 +33,11 @@ common(){
+   setp ADIOS_ENABLED .false. ; setp HDF5_ENABLED .false.
+   setp GPU_MODE .true. ; setp GPU_RUNTIME 1
+   setp GPU_PLATFORM '*' ; setp GPU_DEVICE '*'   # CUDA matches GPU_DEVICE against the GPU name; '*' = any (GH200 is not 'Tesla')
++  # memory per MPI rank for UNDO_ATTENUATION (SPECFEM's Par_file advice for GPU runs:
++  # use 100 % of an estimate of the FREE memory). One rank per GH200 module; 60 GB is
++  # deliberately below what one module has. Check once on a compute node with: free -g
++  setp PERCENT_OF_MEM_TO_USE_PER_CORE 100.d0
++  setp MEMORY_INSTALLED_PER_CORE_IN_GB 60.d0
+ }
+ 
+ case $MODE in
+@@ -57,4 +62,4 @@ case $MODE in
+     echo "usage: set_parfile.sh forward | kernel | prem_test" ; exit 1 ;;
+ esac
+ 
+-grep -E "^(SIMULATION_TYPE|SAVE_FORWARD|NCHUNKS|NEX_XI|NEX_ETA|NPROC_XI|NPROC_ETA|MODEL|OCEANS|ELLIPTICITY|TOPOGRAPHY|GRAVITY|ROTATION|ATTENUATION|UNDO_ATTENUATION|PARTIAL_PHYS_DISPERSION_ONLY|RECORD_LENGTH_IN_MINUTES|NTSTEP_BETWEEN_OUTPUT_SAMPLE|GPU_MODE|GPU_DEVICE|ABSORBING_CONDITIONS|ADIOS_ENABLED|HDF5_ENABLED) " $P
++grep -E "^(SIMULATION_TYPE|SAVE_FORWARD|NCHUNKS|NEX_XI|NEX_ETA|NPROC_XI|NPROC_ETA|MODEL|OCEANS|ELLIPTICITY|TOPOGRAPHY|GRAVITY|ROTATION|ATTENUATION|UNDO_ATTENUATION|PARTIAL_PHYS_DISPERSION_ONLY|RECORD_LENGTH_IN_MINUTES|NTSTEP_BETWEEN_OUTPUT_SAMPLE|GPU_MODE|GPU_DEVICE|ABSORBING_CONDITIONS|MEMORY_INSTALLED_PER_CORE_IN_GB|PERCENT_OF_MEM_TO_USE_PER_CORE|ADIOS_ENABLED|HDF5_ENABLED) " $P
+diff --git a/tests/test_make_run.sh b/tests/test_make_run.sh
+new file mode 100644
+index 0000000..65c162f
+--- /dev/null
++++ b/tests/test_make_run.sh
+@@ -0,0 +1,45 @@
++#!/bin/bash
++# test_make_run.sh - specfem/make_run.sh on a fake SPECFEM folder (no SPECFEM needed).
++# Checks: run folder made, programs and model linked, per-event files copied,
++# Par_file switched to forward mode, a second call refuses to overwrite.
++# Run:  bash tests/test_make_run.sh
++set -e
++REPO=$(cd "$(dirname "$0")/.." && pwd)
++T=/tmp/discfwi_test_make_run
++rm -rf $T && mkdir -p $T/specfem/bin $T/specfem/DATA/full_sphericalharmonic_model $T/inputs/EVTEST
++
++# a fake SPECFEM: programs, a Par_file with the lines set_parfile.sh changes, a model folder
++touch $T/specfem/bin/xmeshfem3D $T/specfem/bin/xspecfem3D && chmod +x $T/specfem/bin/*
++for k in SIMULATION_TYPE SAVE_FORWARD NCHUNKS NEX_XI NEX_ETA NPROC_XI NPROC_ETA MODEL OCEANS ELLIPTICITY \
++         TOPOGRAPHY GRAVITY ROTATION ATTENUATION ABSORBING_CONDITIONS UNDO_ATTENUATION \
++         PARTIAL_PHYS_DISPERSION_ONLY RECORD_LENGTH_IN_MINUTES NTSTEP_BETWEEN_OUTPUT_SAMPLE \
++         OUTPUT_SEISMOS_ASCII_TEXT ROTATE_SEISMOGRAMS_RT ADIOS_ENABLED HDF5_ENABLED GPU_MODE GPU_RUNTIME \
++         GPU_PLATFORM GPU_DEVICE PERCENT_OF_MEM_TO_USE_PER_CORE MEMORY_INSTALLED_PER_CORE_IN_GB; do
++  echo "$k                 = old" >> $T/specfem/DATA/Par_file
++done
++echo "20" > $T/specfem/DATA/full_sphericalharmonic_model/T410.dat
++echo "old" > $T/specfem/DATA/CMTSOLUTION
++echo "old" > $T/specfem/DATA/STATIONS
++echo "PDE 2017 4 28 20 23 17.6 5.5 125.1 30 6.9 6.9 MINDANAO" > $T/inputs/EVTEST/CMTSOLUTION
++printf "AAA XX 40.0 -100.0 0.0 0.0\nBBB XX 41.0 -101.0 0.0 0.0\n" > $T/inputs/EVTEST/STATIONS
++
++SPECFEM=$T/specfem RUNS=$T/runs bash $REPO/specfem/make_run.sh $T/inputs/EVTEST > $T/out.txt
++R=$T/runs/EVTEST
++[ -L $R/bin ] && [ -x $R/bin/xspecfem3D ]                                 || { echo "FAIL bin link"; exit 1; }
++[ -L $R/DATA/full_sphericalharmonic_model ]                               || { echo "FAIL model link"; exit 1; }
++[ ! -L $R/DATA/Par_file ] && [ ! -L $R/DATA/CMTSOLUTION ]                 || { echo "FAIL copies"; exit 1; }
++cmp -s $R/DATA/CMTSOLUTION $T/inputs/EVTEST/CMTSOLUTION                   || { echo "FAIL CMTSOLUTION"; exit 1; }
++cmp -s $R/DATA/STATIONS $T/inputs/EVTEST/STATIONS                         || { echo "FAIL STATIONS"; exit 1; }
++for d in OUTPUT_FILES DATABASES_MPI SEM; do [ -d $R/$d ] || { echo "FAIL $d"; exit 1; }; done
++grep -q "^SIMULATION_TYPE = 1$" $R/DATA/Par_file                         || { echo "FAIL forward mode"; exit 1; }
++grep -q "^SAVE_FORWARD = .true.$" $R/DATA/Par_file                       || { echo "FAIL SAVE_FORWARD"; exit 1; }
++grep -q "^NEX_XI = 256$" $R/DATA/Par_file                                || { echo "FAIL NEX"; exit 1; }
++grep -q "^MEMORY_INSTALLED_PER_CORE_IN_GB = 60.d0$" $R/DATA/Par_file     || { echo "FAIL memory"; exit 1; }
++grep -q "^SIMULATION_TYPE *= old$" $T/specfem/DATA/Par_file              || { echo "FAIL: SPECFEM's own Par_file was changed"; exit 1; }
++grep -q "(2 stations)" $T/out.txt                                        || { echo "FAIL station count"; exit 1; }
++grep -q "sbatch --job-name=fwd_EVTEST" $T/out.txt                         || { echo "FAIL printed command"; exit 1; }
++if SPECFEM=$T/specfem RUNS=$T/runs bash $REPO/specfem/make_run.sh $T/inputs/EVTEST > /dev/null; then
++  echo "FAIL: overwrote an existing run folder"; exit 1
++fi
++tail -3 $T/out.txt
++echo "make_run test passed"

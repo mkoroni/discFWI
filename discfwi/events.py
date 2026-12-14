@@ -38,16 +38,26 @@ def summary(ev):
                  ev.preferred_magnitude().mag)
 
 
+def can_reach_region(e, region, dist_min, dist_max):
+    """True if some station at dist_min-dist_max from event e can have its SS
+    bounce point (half-way) inside region = (lat, lon, radius)."""
+    if region is None:
+        return True
+    d = locations2degrees(e.lat, e.lon, region[0], region[1])
+    return dist_min / 2 - region[2] <= d <= dist_max / 2 + region[2]
+
+
 def select_events(catalog, start, end, mw_min, mw_max, depth_max_km,
-                  max_events, min_separation_deg=0.0, always_include=()):
+                  max_events, min_separation_deg=0.0, always_include=(),
+                  region=None, dist_min=110.0, dist_max=160.0):
     """
     Choose events for the inversion.
 
     1. events named in always_include are taken first (if in the catalogue);
-    2. the others must satisfy time, Mw and depth limits;
+    2. the others must satisfy time, Mw and depth limits, and, if a region is
+       given, lie at the right distance for SS to bounce inside it;
     3. going from the largest Mw down, an event is taken only if it is at least
-       min_separation_deg from every event already taken (spreads the sources,
-       and with them the bounce points, over the globe);
+       min_separation_deg from every event already taken (spreads the sources);
     4. stop at max_events.
     Returns a list of (Event, obspy event) pairs.
     """
@@ -60,7 +70,8 @@ def select_events(catalog, start, end, mw_min, mw_max, depth_max_km,
         e = summary(ev)
         if e.name in always_include:
             continue
-        if start <= e.time <= end and mw_min <= e.mw <= mw_max and e.depth_km <= depth_max_km:
+        if (start <= e.time <= end and mw_min <= e.mw <= mw_max and e.depth_km <= depth_max_km
+                and can_reach_region(e, region, dist_min, dist_max)):
             candidates.append((e, ev))
     candidates.sort(key=lambda x: -x[0].mw)
 

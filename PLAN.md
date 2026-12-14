@@ -15,18 +15,28 @@ plus real precursor time shifts from one or two events is enough.
   arrivals match PREM travel times; GPU and CPU seismograms agree to 2e-5;
   GPU 7 s, CPU 23 min.
 - Step 04 runs on real SPECFEM output (two bugs found and fixed).
+- Region selection (NW Pacific by default) and the simulation list (03c).
+- Precursor stacks (03b) rebuilt on the established method (Shearer 1993;
+  Flanagan & Shearer 1998): SS cross-correlation alignment, 10° caps, bootstrap errors,
+  random-polarity null stacks for detection. Tested on fake data with known answers.
 - Daint build ready for kernels: `SAVE_KERNELS_BOUNDARY = .true.`; full_sh starting model
   S20RTS + CRUST2.0 with flat 410 and 660 (`T410.dat`, `T660.dat` = zeros).
 
-## Now
+## Now (focus: four events)
 
-1. **Laptop:** steps 01–03 and 03b for one event, Mindanao 2017 (`C201704282023A`).
-   First contact with real FDSN data: expect bugs, send the output.
-   03b (data only, no node hours) shows whether S400S and S670S are visible
-   in SS-aligned stacks: the first real-data figure.
+1. **Laptop:** apply the stacking patch, `python 03b_check_precursors.py all`.
+   Send `work/stacks/all_events.png` and `caps.png`. First real-data figure.
+2. **Daint:** forward runs for the four events with most stations, one run folder each
+   (`specfem/make_run.sh`, see `specfem/README_specfem.md`), about 4–8 node hours:
+   C201006121926A (256 stations), C201704282023A (226), C201404131236A (91), C202006181249A (73).
+3. **Laptop:** step 04 on their synthetics: real time shifts, window bias on real data.
+4. Meier comparison run: the December go/no-go.
+
+More events, cap maps and kernels wait until step 3 shows signal.
+
 ## Next
 
-3. Forward run for Mindanao: `set_parfile.sh forward`, NEX 256, 24 GPUs.
+3. Forward runs for the events in `simulation_list.csv`, most stations first: `set_parfile.sh forward`, NEX 256, 24 GPUs.
    Expected roughly 10–20 min.
 4. Step 04 for S670S and S400S. Look at `measurements.csv` and `time_shifts.png`.
 5. Kernel runs (one per phase), `xcombine_surf_data`, step 05:

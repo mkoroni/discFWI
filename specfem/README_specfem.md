@@ -26,55 +26,81 @@ exit                                                         # before sbatch
    ```bash
    head -3 DATA/full_sphericalharmonic_model/T410.dat   # 20, then zeros
    ```
-4. **Memory for UNDO_ATTENUATION.** In the Par_file, set
-   `PERCENT_OF_MEM_TO_USE_PER_CORE = 100.d0` and
-   `MEMORY_INSTALLED_PER_CORE_IN_GB` to the free host memory **per rank**
-   (one rank per GH200; check `free -g` on a compute node and divide by 4).
+4. **Memory for UNDO_ATTENUATION.** `set_parfile.sh` sets
+   `PERCENT_OF_MEM_TO_USE_PER_CORE = 100.d0` and `MEMORY_INSTALLED_PER_CORE_IN_GB = 60.d0`
+   (per MPI rank, one rank per GH200). Check once on a compute node with `free -g`
+   (4 ranks per node) and lower the value in `set_parfile.sh` if needed.
 
-## Per event
+## Per event: one run folder each
 
+Every event runs in its own folder under `/ritom/scratch/cscs/mkoroni/discfwi_runs/`,
+so no run overwrites another. `make_run.sh` makes the folder; you start the job.
+
+**1. Copy the event inputs from the laptop to Daint** (on the laptop, in `discFWI_clean`):
 ```bash
-cd ~/specfem3d_globe
-cp ~/discFWI/work/events/<EVENT>/CMTSOLUTION DATA/
-cp ~/discFWI/work/events/<EVENT>/STATIONS    DATA/
+scp -r work/specfem_inputs daint:~/discfwi_inputs
+```
+(without the `daint` shortcut: `scp -r -J mkoroni@ela.cscs.ch work/specfem_inputs mkoroni@daint.alps.cscs.ch:~/discfwi_inputs`)
+
+**2. Make the run folders** (on Daint):
+```bash
+cd ~/discFWI
+git pull
+bash specfem/make_run.sh ~/discfwi_inputs/C201704282023A
+```
+It prints the Par_file settings and, at the end, the exact `sbatch` command.
+Do the same for each event.
+
+**3. Start each run** from outside the uenv, with the command the script printed:
+```bash
+cd /ritom/scratch/cscs/mkoroni/discfwi_runs/C201704282023A
+sbatch --job-name=fwd_C201704282023A ~/discFWI/specfem/job_daint.sh mesh+solve
 ```
 
-**1. Forward run** (saves what the kernel run needs):
+**4. Check it**:
 ```bash
-bash ~/discFWI/specfem/set_parfile.sh forward
-sbatch ~/discFWI/specfem/job_daint.sh mesh+solve    # later events: "solve" (same mesh)
+squeue -u $USER
+tail -5 discFWI_*.log
+tail -3 OUTPUT_FILES/output_solver.txt
 ```
-Check `OUTPUT_FILES/output_mesher.txt` (shortest period) and `output_solver.txt`.
+A `STOP` line in the log means: `scancel <jobid>` and send the log.
+The last line of `output_solver.txt` should say the simulation ended.
 
-**2. Adjoint sources** (laptop): copy `OUTPUT_FILES/*.sem.ascii` over, then
+**5. Bring the synthetics to the laptop** (they are large, so pack them first; on Daint):
 ```bash
-python 04_measure_and_adjoint.py <EVENT> S670S path/to/OUTPUT_FILES
+cd /ritom/scratch/cscs/mkoroni/discfwi_runs/C201704282023A
+tar czf synthetics_C201704282023A.tar.gz OUTPUT_FILES/*.sem.ascii OUTPUT_FILES/output_solver.txt
 ```
-Copy back to Daint:
+then on the laptop:
 ```bash
-rm -rf SEM && cp -r <...>/work/adjoint/<EVENT>/S670S/SEM SEM
-cp <...>/work/adjoint/<EVENT>/S670S/STATIONS_ADJOINT DATA/
+scp daint:/ritom/scratch/cscs/mkoroni/discfwi_runs/C201704282023A/synthetics_C201704282023A.tar.gz .
+mkdir -p synthetics/C201704282023A
+tar xzf synthetics_C201704282023A.tar.gz -C synthetics/C201704282023A
+python 04_measure_and_adjoint.py C201704282023A S670S synthetics/C201704282023A/OUTPUT_FILES
 ```
 
-**3. Kernel run** (same mesh, no mesher):
+## Kernel run (later, same run folder)
+
+After step 04 has made the adjoint sources for one phase (laptop: `work/adjoint/<EVENT>/<PHASE>/`),
+copy `SEM/` and `STATIONS_ADJOINT` into the event's run folder on Daint, then in that folder:
 ```bash
+cp -r <copied>/SEM/* SEM/
+cp <copied>/STATIONS_ADJOINT DATA/
 bash ~/discFWI/specfem/set_parfile.sh kernel
-sbatch ~/discFWI/specfem/job_daint.sh solve
+sbatch --job-name=krn_<EVENT> ~/discFWI/specfem/job_daint.sh solve
 ```
-`output_solver.txt` ends with the maximum values of the d400 and d670 kernels.
-
-**4. Collect the boundary kernels into one file each:**
+Then collect the boundary kernels into one file each:
 ```bash
-mkdir -p KERNELS_<EVENT>_S670S
-./bin/xcombine_surf_data all d400_kernel 400 DATABASES_MPI KERNELS_<EVENT>_S670S 1 0
-./bin/xcombine_surf_data all d670_kernel 670 DATABASES_MPI KERNELS_<EVENT>_S670S 1 0
+mkdir -p KERNELS_<PHASE>
+./bin/xcombine_surf_data all d400_kernel 400 DATABASES_MPI KERNELS_<PHASE> 1 0
+./bin/xcombine_surf_data all d670_kernel 670 DATABASES_MPI KERNELS_<PHASE> 1 0
 ```
 Arguments: slices (`all`), kernel name, surface, input folder, output folder,
 1 = high resolution (all GLL points), 0 = 2-D array.
 Output: `d400_kernel_point.surf`, `d670_kernel_point.surf` → laptop, step 05.
 
-Repeat 2–4 with `S400S` for the 410 gradient (the forward run can be reused only
-if nothing in `DATABASES_MPI` was overwritten in between; if unsure, rerun the forward).
+For the second phase, rerun the forward run first (the kernel run may change what
+the forward run saved), or make a second run folder for that phase.
 
 ## Quick check of a new build
 

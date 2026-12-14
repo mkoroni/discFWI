@@ -29,6 +29,19 @@ def destination(lat, lon, azimuth, dist):
     return float(np.degrees(p2)), float((np.degrees(l2) + 180) % 360 - 180)
 
 
+def distance(lat1, lon1, lat2, lon2):
+    """Great-circle distance in degrees."""
+    return locations2degrees(lat1, lon1, lat2, lon2)
+
+
+def in_region(lat, lon, region):
+    """True if (lat, lon) lies in region = (centre_lat, centre_lon, radius_deg).
+    region None means everywhere."""
+    if region is None:
+        return True
+    return locations2degrees(lat, lon, region[0], region[1]) <= region[2]
+
+
 def station_geometry(ev_lat, ev_lon, st_lat, st_lon):
     """Distance, back-azimuth and bounce point in one call."""
     dist, baz = distance_and_backazimuth(ev_lat, ev_lon, st_lat, st_lon)

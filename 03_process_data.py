@@ -17,6 +17,6 @@ from discfwi import events, data, specfem_io
 for data_dir in sorted(glob.glob(os.path.join(C.WORKDIR, "data", "*"))):
     name = os.path.basename(data_dir)
     ev = events.read_cmtsolution(os.path.join(C.WORKDIR, "events", name, "CMTSOLUTION"))
-    rows, skipped = data.process_event(ev, data_dir, C.PERIOD_MIN, C.PERIOD_MAX, C.DATA_DT)
+    rows, skipped = data.process_event(ev, data_dir, C.PERIOD_MIN, C.PERIOD_MAX, C.DATA_DT, C.REGION)
     specfem_io.write_stations(os.path.join(C.WORKDIR, "events", name, "STATIONS"), rows)
     print(f"{name}: {len(rows)} stations processed, skipped {skipped}")

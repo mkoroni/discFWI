@@ -106,4 +106,5 @@ for reason in sorted({r["reason"] for r in rows if r["reason"]}):
 if kept:
     plotting.map_points([r["mid_lon"] for r in kept], [r["mid_lat"] for r in kept], [r["dt"] for r in kept],
                         f"{event} {phase}: time shift at bounce points", os.path.join(out, "time_shifts.png"),
-                        vmax=C.DT_MAX, label="dt = observed - synthetic (s)")
+                        vmax=C.DT_MAX, label="dt = observed - synthetic (s)",
+                        central_lon=C.REGION[1] if C.REGION is not None else 0.0)

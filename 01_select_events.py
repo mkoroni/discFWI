@@ -2,6 +2,7 @@
 STEP 01 - pick earthquakes and write their CMTSOLUTION files.
 
 Input : the GCMT catalogue (NDK) named in config.GCMT_NDK
+        With config.REGION set, only events whose SS waves can bounce inside the region.
 Output: work/events/<EVENT>/CMTSOLUTION   -> SPECFEM DATA/
         work/events/events.csv
 Run   : python 01_select_events.py
@@ -17,7 +18,8 @@ print(f"{len(catalog)} events in the catalogue")
 chosen = events.select_events(catalog, C.START_TIME, C.END_TIME, C.MW_MIN, C.MW_MAX,
                               C.DEPTH_MAX_KM, C.MAX_EVENTS,
                               min_separation_deg=C.MIN_EVENT_SEPARATION_DEG,
-                              always_include=C.ALWAYS_INCLUDE)
+                              always_include=C.ALWAYS_INCLUDE,
+                              region=C.REGION, dist_min=C.DIST_MIN, dist_max=C.DIST_MAX)
 
 out_dir = os.path.join(C.WORKDIR, "events")
 os.makedirs(out_dir, exist_ok=True)
