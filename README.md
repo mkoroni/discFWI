@@ -18,6 +18,7 @@ The model update (steepest descent) comes later.
  01 select events  → CMTSOLUTION ─┐
  02 download data                 │
  03 process data   → STATIONS ────┼────→  A  forward run (SAVE_FORWARD)
+ 03b precursor stacks (data only) │
                                   │             │ OUTPUT_FILES/*.sem.ascii
  04 measure + adjoint sources  ←──┼─────────────┘
           │ SEM/*.adj, STATIONS_ADJOINT
@@ -31,6 +32,7 @@ The model update (steepest descent) comes later.
 | 01 | pick earthquakes | GCMT NDK file | `work/events/<EV>/CMTSOLUTION` |
 | 02 | download data | CMTSOLUTION | `work/data/<EV>/raw`, `stations` |
 | 03 | process data (DISP, Z/R/T, 22–250 s) | raw data | `proc.mseed`, `stations.csv`, `STATIONS` |
+| 03b | are the precursors visible? SS-aligned stacks (data only) | `proc.mseed` | `precursor_stack.png` |
 | A | forward run | CMTSOLUTION, STATIONS | `OUTPUT_FILES/*.sem.ascii` |
 | 04 | time shifts, QC, adjoint sources | data + synthetics | `SEM/*.adj`, `STATIONS_ADJOINT`, `measurements.csv` |
 | B | kernel run + combine | SEM, STATIONS_ADJOINT | `d400/d670_kernel_point.surf` |
@@ -42,6 +44,7 @@ Steps A and B are described in `specfem/README_specfem.md`.
 python 01_select_events.py
 python 02_download_data.py
 python 03_process_data.py
+python 03b_check_precursors.py C201704282023A     # data only, no SPECFEM
 #   A: forward run on Daint, copy OUTPUT_FILES back
 python 04_measure_and_adjoint.py C201704282023A S670S path/to/OUTPUT_FILES
 python 04_measure_and_adjoint.py C201704282023A S400S path/to/OUTPUT_FILES
@@ -160,6 +163,7 @@ python tests/test_sh.py           # spherical harmonics vs SPECFEM's Fortran
 python tests/test_toolkit.py      # geometry, event selection, kernels + step 05
 python tests/test_pipeline.py     # toy event: steps 01 and 04 end to end
 python tests/test_specfem_output.py   # step 04 on real SPECFEM output (runs/prem_test)
+python tests/test_precursor_stack.py  # step 03b finds known precursors in noisy fake data
 ```
 
 `runs/prem_test` (CPU) and `runs/prem_test_gpu` (GPU) agree to 2e-5:

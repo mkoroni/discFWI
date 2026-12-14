@@ -20,8 +20,10 @@ plus real precursor time shifts from one or two events is enough.
 
 ## Now
 
-1. **Laptop:** steps 01–03 for one event, Mindanao 2017 (`C201704282023A`).
+1. **Laptop:** steps 01–03 and 03b for one event, Mindanao 2017 (`C201704282023A`).
    First contact with real FDSN data: expect bugs, send the output.
+   03b (data only, no node hours) shows whether S400S and S670S are visible
+   in SS-aligned stacks: the first real-data figure.
 ## Next
 
 3. Forward run for Mindanao: `set_parfile.sh forward`, NEX 256, 24 GPUs.
@@ -32,6 +34,23 @@ plus real precursor time shifts from one or two events is enough.
 6. All events (15–20): the first real-data gradient.
 7. Later: model update (steepest descent), iteration 1.
 
+## Node hours (estimates)
+
+From the NEX 64 test on 6 GPUs (7 s). Scaled to NEX 256 on 24 GPUs (6 nodes),
+45 min of seismogram. The first real forward run gives the real number.
+
+| what | node hours |
+|---|---|
+| 03b precursor stacks | 0 (laptop) |
+| one forward run (time shifts vs 3D synthetics) | ~1–2 |
+| one kernel run (UNDO_ATTENUATION, ~3–4× forward) | ~3–6 |
+| one event: forward + S400S and S670S kernel runs (as in 2021) | ~7–14 |
+| one event: forward + one combined kernel run (gradient of the total misfit) | ~4–8 |
+| 20 events, combined kernels | ~80–160 |
+
+Cheaper: NEX 192 (about 2.4× cheaper; shortest period ~23 s, so filter from 25 s),
+or fewer events.
+
 ## Open decisions (Maria)
 
 - **Window and band.** ±20 s with 22–250 s (as in 2021) underestimates time shifts
@@ -39,6 +58,9 @@ plus real precursor time shifts from one or two events is enough.
   Options: keep it, ±40 s windows, or a 22–50 s band. Decide after the first event.
 - **Quality control** (`CC_MIN`, `DT_MAX`, `SNR_MIN`): after the first event.
 - **Events:** which ones to always include; minimum separation (now 15°).
+- **Kernel runs:** separate S400S and S670S runs (as in 2021) or one combined run per
+  event (half the cost; it is the gradient of the total misfit, but the 410 and 660
+  parts can no longer be traced to one phase).
 
 ## Daint notes
 
