@@ -1,0 +1,816 @@
+
+ ******************************
+ **** Specfem3D MPI Solver ****
+ ******************************
+
+ Version: v8.1.0-518-g1a07cf770
+
+
+ Planet: Earth
+
+
+ There are            6  MPI processes
+ Processes are numbered from 0 to            5
+
+ There are           64  elements along xi in each chunk
+ There are           64  elements along eta in each chunk
+
+ There are            1  slices along xi in each chunk
+ There are            1  slices along eta in each chunk
+ There is a total of            1  slices in each chunk
+ There are            6  chunks
+ There is a total of            6  slices in all the chunks
+
+ NDIM =            3
+
+ NGLLX =            5
+ NGLLY =            5
+ NGLLZ =            5
+
+ using single precision for the calculations
+
+ smallest and largest possible floating-point numbers are:    1.17549435E-38   3.40282347E+38
+
+ model: 1D_isotropic_prem
+   incorporating the oceans using equivalent load
+   incorporating ellipticity
+   incorporating surface topography
+   incorporating self-gravitation (Cowling approximation)
+   incorporating rotation
+   incorporating attenuation using            3  standard linear solids
+
+   no 3-D lateral variations in the mantle
+   no heterogeneities in the mantle
+   no crustal variations
+   using unmodified 1D crustal model with two layers
+   no transverse isotropy
+   no inner-core anisotropy
+   no general mantle anisotropy
+
+
+
+ GPU_MODE Active.
+   runtime :            1
+   platform: *
+   device  : *
+ GPU number of devices per node: min =           1
+                                 max =           1
+
+ creating global slice addressing
+
+ Spatial distribution of the slices
+                        0
+  
+     2       1       4
+  
+                        5
+  
+                        3
+  
+ mesh databases:
+   reading in crust/mantle databases...
+   reading in outer core databases...
+   reading in inner core databases...
+   reading in coupling surface databases...
+   reading in MPI databases...
+   for overlapping of communications with calculations:
+
+   percentage of edge elements in crust/mantle    10.6597223     %
+   percentage of volume elements in crust/mantle    89.3402786     %
+
+   percentage of edge elements in outer core    28.1976738     %
+   percentage of volume elements in outer core    71.8023224     %
+
+   percentage of edge elements in inner core    31.8750000     %
+   percentage of volume elements in inner core    68.1250000     %
+
+
+ Elapsed time for reading mesh in seconds =   0.257179677    
+
+ topography:
+   topography/bathymetry: min/max =        -7747        5507
+
+ Elapsed time for reading topo/bathy in seconds =    8.57254416E-02
+
+ adjacency:
+   total number of elements in this slice =        34560
+
+   maximum number of elements per shared node      =           16
+   node-to-element array memory required per slice =    138.869934     (MB)
+
+   maximum neighbors found per element =           37 (should be 37 for globe meshes)
+   total number of neighbors           =       858364
+
+   Elapsed time for detection of neighbors in seconds =    2.44720001E-02
+
+ kd-tree:
+   total data points:       933120
+   theoretical   number of nodes:      1866232
+                tree memory size:    56.9528809     MB
+   actual        number of nodes:      1866239
+                tree memory size:    56.9530945     MB
+   maximum depth   :           27
+   creation timing :   0.251947999     (s)
+
+
+ sources:           1
+
+ ********************
+  locating sources
+ ********************
+
+
+ source #            1
+
+   source located in slice            1
+                  in element        21576
+
+   at xi,eta,gamma coordinates =   0.446699470      0.822244704     -0.314272702    
+   at (x,y,z)                  =   0.337860078     -0.805704772     -0.213487431    
+
+   using moment tensor source
+
+   source time function:
+     using (quasi) Heaviside source time function
+
+     half duration:    20.000000000000000       seconds
+     time shift:    0.0000000000000000       seconds
+
+   magnitude of the source:
+        scalar moment M0 =    2.6299730036637260E+028  dyne-cm
+     moment magnitude Mw =    8.2466343844251053     
+
+
+   original (requested) position of the source:
+
+         latitude:   -13.820000000000000     
+        longitude:   -67.250000000000000     
+            depth:    647.10000000000002       km
+
+   position of the source that will be used:
+
+         latitude:   -13.820000000000006     
+        longitude:   -67.250000000000000     
+            depth:    647.09999999999980       km
+
+   Error in location of the source:    0.00000000      km
+
+ maximum error in location of the sources:    0.00000000      km
+
+
+ Elapsed time for detection of sources in seconds =    3.55591998E-03
+
+ End of source detection - done
+
+
+ receivers:
+
+ Total number of receivers =          129
+
+
+ ********************
+  locating receivers
+ ********************
+
+ reading receiver information...
+
+ Stations sorted by epicentral distance:
+ Station #   105:                  IU.SAML    epicentral distance:      6.271346 degrees
+ Station #    81:                   IU.LVC    epicentral distance:      8.886684 degrees
+ Station #    30:                   II.NNA    epicentral distance:      9.527801 degrees
+ Station #    98:                  IU.PTGA    epicentral distance:     14.869942 degrees
+ Station #    79:                   IU.LCO    epicentral distance:     15.452673 degrees
+ Station #    90:                  IU.OTAV    epicentral distance:     17.837349 degrees
+ Station #    52:                  IU.BOCO    epicentral distance:     19.491098 degrees
+ Station #   107:                   IU.SDV    epicentral distance:     22.805819 degrees
+ Station #   120:                  IU.TRQA    epicentral distance:     24.590065 degrees
+ Station #    92:                  IU.PAYG    epicentral distance:     26.276257 degrees
+ Station #    19:                   II.JTS    epicentral distance:     29.704180 degrees
+ Station #   109:                   IU.SJG    epicentral distance:     31.746294 degrees
+ Station #   103:                  IU.RCBR    epicentral distance:     31.862177 degrees
+ Station #    13:                   II.EFI    epicentral distance:     38.477528 degrees
+ Station #   116:                  IU.TEIG    epicentral distance:     39.653763 degrees
+ Station #    36:                   II.RPN    epicentral distance:     41.393177 degrees
+ Station #    60:                  IU.DWPF    epicentral distance:     43.889271 degrees
+ Station #    50:                  IU.BBSR    epicentral distance:     45.994934 degrees
+ Station #    18:                  II.HOPE    epicentral distance:     47.020992 degrees
+ Station #    95:                  IU.PMSA    epicentral distance:     50.942963 degrees
+ Station #    66:                   IU.HKT    epicentral distance:     51.518532 degrees
+ Station #    37:                  II.SACV    epicentral distance:     51.793682 degrees
+ Station #     6:                  II.ASCN    epicentral distance:     52.184944 degrees
+ Station #   126:                   IU.WVT    epicentral distance:     53.353100 degrees
+ Station #   119:                  IU.TRIS    epicentral distance:     53.924030 degrees
+ Station #   125:                   IU.WCI    epicentral distance:     54.768040 degrees
+ Station #   112:                  IU.SSPA    epicentral distance:     55.070889 degrees
+ Station #   110:                  IU.SLBS    epicentral distance:     55.964279 degrees
+ Station #    68:                   IU.HRV    epicentral distance:     56.187290 degrees
+ Station #    54:                   IU.CCM    epicentral distance:     56.298927 degrees
+ Station #    38:                  II.SHEL    epicentral distance:     59.290783 degrees
+ Station #    97:                  IU.PTCN    epicentral distance:     59.861469 degrees
+ Station #    48:                  IU.ANMO    epicentral distance:     61.119137 degrees
+ Station #   122:                   IU.TUC    epicentral distance:     61.961586 degrees
+ Station #   115:                   IU.TBT    epicentral distance:     63.713093 degrees
+ Station #    10:                  II.CMLA    epicentral distance:     64.543716 degrees
+ Station #    44:                  II.XPFO    epicentral distance:     66.493118 degrees
+ Station #   104:                  IU.RSSD    epicentral distance:     66.695580 degrees
+ Station #    78:                  IU.KOWA    epicentral distance:     68.614182 degrees
+ Station #    16:                   II.FFC    epicentral distance:     74.349976 degrees
+ Station #    99:                  IU.QSPA    epicentral distance:     76.329453 degrees
+ Station #    57:                   IU.COR    epicentral distance:     77.200668 degrees
+ Station #   100:                  IU.RAIO    epicentral distance:     77.782471 degrees
+ Station #    91:                   IU.PAB    epicentral distance:     78.951714 degrees
+ Station #   118:                   IU.TOL    epicentral distance:     79.315384 degrees
+ Station #    87:                  IU.MSKU    epicentral distance:     80.733322 degrees
+ Station #   121:                  IU.TSUM    epicentral distance:     80.777306 degrees
+ Station #    39:                   II.SUR    epicentral distance:     81.122971 degrees
+ Station #   108:                  IU.SFJD    epicentral distance:     81.515640 degrees
+ Station #   106:                   IU.SBA    epicentral distance:     83.624069 degrees
+ Station #     8:                  II.BORG    epicentral distance:     85.674034 degrees
+ Station #    15:                   II.ESK    epicentral distance:     87.234123 degrees
+ Station #   102:                   IU.RAR    epicentral distance:     87.392975 degrees
+ Station #   127:                  IU.XMAS    epicentral distance:     90.672050 degrees
+ Station #     7:                   II.BFO    epicentral distance:     90.881302 degrees
+ Station #    80:                   IU.LSZ    epicentral distance:     91.529465 degrees
+ Station #    96:                  IU.POHA    epicentral distance:     93.000587 degrees
+ Station #    64:                  IU.GRFO    epicentral distance:     93.118996 degrees
+ Station #    77:                  IU.KONO    epicentral distance:     95.292908 degrees
+ Station #    74:                   IU.KIP    epicentral distance:     95.640396 degrees
+ Station #     4:                   II.ALE    epicentral distance:     96.211937 degrees
+ Station #    26:                  II.MBAR    epicentral distance:     97.614830 degrees
+ Station #    56:                  IU.COLA    epicentral distance:     98.452766 degrees
+ Station #    21:                  II.KDAK    epicentral distance:     99.096985 degrees
+ Station #    53:                  IU.CASY    epicentral distance:    100.113586 degrees
+ Station #    47:                   IU.AFI    epicentral distance:    100.364822 degrees
+ Station #   101:                   IU.RAO    epicentral distance:    100.626907 degrees
+ Station #   111:                  IU.SNZO    epicentral distance:    100.834938 degrees
+ Station #    71:                   IU.KBS    epicentral distance:    101.398193 degrees
+ Station #    88:                   IU.NAI    epicentral distance:    103.331879 degrees
+ Station #    76:                  IU.KNTN    epicentral distance:    103.356804 degrees
+ Station #    75:                  IU.KMBO    epicentral distance:    103.802765 degrees
+ Station #    72:                   IU.KEV    epicentral distance:    104.335945 degrees
+ Station #    73:                  IU.KIEV    epicentral distance:    104.646156 degrees
+ Station #    70:                  IU.JOHN    epicentral distance:    105.419380 degrees
+ Station #    49:                  IU.ANTO    epicentral distance:    106.376183 degrees
+ Station #    25:                   II.LVZ    epicentral distance:    107.189293 degrees
+ Station #    62:                  IU.FURI    epicentral distance:    107.452545 degrees
+ Station #    45:                   IU.AAE    epicentral distance:    107.562523 degrees
+ Station #     3:                  II.ABPO    epicentral distance:    107.693459 degrees
+ Station #    28:                  II.MSVF    epicentral distance:    108.354836 degrees
+ Station #    33:                   II.OBN    epicentral distance:    109.121689 degrees
+ Station #    61:                  IU.FUNA    epicentral distance:    110.425316 degrees
+ Station #    46:                   IU.ADK    epicentral distance:    112.743858 degrees
+ Station #    22:                   II.KIV    epicentral distance:    113.792633 degrees
+ Station #    86:                  IU.MIDW    epicentral distance:    113.986961 degrees
+ Station #    40:                   II.TAU    epicentral distance:    115.254562 degrees
+ Station #    63:                   IU.GNI    epicentral distance:    115.548264 degrees
+ Station #    51:                  IU.BILL    epicentral distance:    115.850800 degrees
+ Station #    35:                  II.RAYN    epicentral distance:    116.043854 degrees
+ Station #   113:                  IU.TARA    epicentral distance:    119.249306 degrees
+ Station #    27:                  II.MSEY    epicentral distance:    120.283539 degrees
+ Station #     5:                   II.ARU    epicentral distance:    120.873077 degrees
+ Station #   117:                  IU.TIXI    epicentral distance:    121.396248 degrees
+ Station #    31:                  II.NRIL    epicentral distance:    122.272743 degrees
+ Station #    42:                  II.UOSS    epicentral distance:    125.852028 degrees
+ Station #    24:                  II.KWAJ    epicentral distance:    126.062813 degrees
+ Station #     2:                  II.ABKT    epicentral distance:    126.152573 degrees
+ Station #    82:                   IU.MA2    epicentral distance:    126.427010 degrees
+ Station #    93:                   IU.PET    epicentral distance:    126.692986 degrees
+ Station #    67:                   IU.HNR    epicentral distance:    127.774750 degrees
+ Station #   124:                  IU.WAKE    epicentral distance:    128.209244 degrees
+ Station #     9:                  II.BRVK    epicentral distance:    128.445145 degrees
+ Station #   128:                   IU.YAK    epicentral distance:    130.350021 degrees
+ Station #    58:                  IU.CTAO    epicentral distance:    132.865540 degrees
+ Station #    32:                   II.NVS    epicentral distance:    133.047684 degrees
+ Station #    89:                  IU.NWAO    epicentral distance:    133.317612 degrees
+ Station #    23:                  II.KURK    epicentral distance:    133.980377 degrees
+ Station #    12:                  II.DGAR    epicentral distance:    134.778397 degrees
+ Station #    17:                   II.GAR    epicentral distance:    135.026947 degrees
+ Station #     1:                   II.AAK    epicentral distance:    136.308899 degrees
+ Station #    84:                  IU.MAKZ    epicentral distance:    138.228790 degrees
+ Station #   129:                   IU.YSS    epicentral distance:    138.514343 degrees
+ Station #    94:                   IU.PMG    epicentral distance:    138.787323 degrees
+ Station #    29:                   II.NIL    epicentral distance:    139.142136 degrees
+ Station #    43:                  II.WRAB    epicentral distance:    140.285416 degrees
+ Station #    14:                   II.ERM    epicentral distance:    141.500305 degrees
+ Station #    41:                   II.TLY    epicentral distance:    141.529617 degrees
+ Station #    85:                  IU.MBWA    epicentral distance:    144.568192 degrees
+ Station #   123:                   IU.ULN    epicentral distance:    145.726807 degrees
+ Station #    34:                  II.PALK    epicentral distance:    147.854065 degrees
+ Station #    83:                  IU.MAJO    epicentral distance:    147.893967 degrees
+ Station #    65:                  IU.GUMO    epicentral distance:    148.806900 degrees
+ Station #    11:                  II.COCO    epicentral distance:    149.721756 degrees
+ Station #    69:                  IU.INCN    epicentral distance:    153.391251 degrees
+ Station #    20:                  II.KAPI    epicentral distance:    160.038757 degrees
+ Station #    59:                   IU.DAV    epicentral distance:    165.716248 degrees
+ Station #    55:                  IU.CHTO    epicentral distance:    165.851028 degrees
+ Station #   114:                  IU.TATO    epicentral distance:    166.180374 degrees
+
+ maximum error in location of all the receivers:    4.96431932E-12  km
+
+ Elapsed time for receiver detection in seconds =    4.00183611E-02
+
+ End of receiver detection - done
+
+
+ found a total of          129  receivers in all slices
+ this total is okay
+
+ source arrays:
+   number of sources is            1
+   size of source array                 =    1.43051147E-03 MB
+                                        =    1.39698386E-06 GB
+
+ seismograms:
+   seismograms written by all processes
+   Total number of simulation steps (NSTEP)                       =         9900
+   writing out seismograms at every NTSTEP_BETWEEN_OUTPUT_SEISMOS =         9900
+   number of subsampling steps for seismograms                    =            1
+   Total number of samples for seismograms                        =         9900
+
+   maximum number of local receivers is           35  in slice            0
+   size of maximum seismogram array       =    3.96537781     MB
+                                          =    3.87243927E-03 GB
+
+
+ Total number of samples for seismograms =         9900
+
+
+ Reference radius of the globe used is    6371.0000000000000       km
+
+
+ incorporating the oceans using equivalent load
+
+ incorporating ellipticity
+
+ incorporating surface topography
+
+ incorporating self-gravitation (Cowling approximation)
+
+ incorporating rotation
+
+ incorporating attenuation using            3  standard linear solids
+   mimicking effects on velocity only
+
+
+
+ preparing mass matrices
+ preparing constants
+ preparing gravity arrays
+ preparing attenuation
+   The code uses a constant Q quality factor, but approximated
+   based on a series of Zener standard linear solids (SLS).
+   Approximation is performed in the following frequency band:
+
+   number of SLS bodies:            3
+   partial attenuation, physical dispersion only:  T
+
+   Reference frequency of anelastic model (Hz):    1.00000000    
+                                    period (s):    1.00000000    
+   Attenuation frequency band min/max (Hz):   2.55879218E-04 /   1.43891461E-02
+               period band    min/max (s) :   69.4968262     /   3908.09399    
+   Logarithmic center frequency (Hz):   1.91882346E-03
+                      period     (s):   521.152710    
+
+   using shear attenuation Q_mu
+
+   ATTENUATION_1D_WITH_3D_STORAGE  :  T
+   ATTENUATION_3D                  :  F
+ preparing elastic element arrays
+   using attenuation: shifting to unrelaxed moduli
+   crust/mantle transverse isotropic and isotropic elements
+   tiso elements =            0
+   iso elements  =       207360
+   inner core isotropic elements
+   iso elements  =         1280
+ preparing wavefields
+   allocating wavefields
+   initializing wavefields
+ preparing number of runs
+   number of runs    :            1
+   number of this run:            1
+   time stepping     : begin/end =            1 /        9900
+ preparing oceans arrays
+   number of global points on oceans =        66049
+   maximum valence of global points on oceans =    3.00000000    
+ preparing fields and constants on GPU devices
+
+   minimum memory requested     :    580.270142     MB per process
+
+   loading rotation arrays
+   loading non-gravity/gravity arrays
+   loading attenuation
+   loading strain
+   loading MPI interfaces
+   loading oceans arrays
+   loading crust/mantle region
+   loading outer core region
+   loading inner core region
+   transferring initial wavefield
+
+   GPU usage: free  =   96123.6250      MB          99 %
+              used  =   1156.37500      MB           1 %
+              total =   97280.0000      MB         100 %
+
+ preparing optimized arrays
+   without force vectorization
+   using Deville products
+   fusing arrays: 
+     size of fused arrays =    162.872314     MB
+                          =   0.159054995     GB
+   fused arrays done
+   bandwidth test (STREAM TRIAD): 
+      memory accesses =    78.1143341     MB
+      timing  min/max =    3.51377693E-03 s /    3.56123201E-03 s
+      timing      avg =    3.53123341E-03 s
+      bandwidth       =    21.6025181     GB/s
+
+
+ Elapsed time for preparing timerun in seconds =   0.662268400    
+
+
+ time loop:
+
+               scheme:         Newmark
+            time step:   0.189999998      s
+ number of time steps:         9900
+   current time steps:            1  to         9900
+ total simulated time:    30.8468342      minutes
+ start time          :  -30.0000000      seconds
+
+ All processes are synchronized before time loop
+
+ Starting time iteration loop...
+
+ Time step #            5
+ Time:  -0.487333328      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =    0.00000000    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000    
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    1.13516757E-02
+ Elapsed time in hh:mm:ss =      0 h 00 m 00 s
+ Mean elapsed time per time step in seconds =    2.27033510E-03
+ Time steps done =            5  out of         9900
+ Time steps remaining =         9895
+ Estimated remaining time in seconds =    22.4649677    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 22 s
+ Estimated total run time in seconds =    22.4763184    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ We have done    5.05050495E-02 % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+ ************************************************************
+ **** BEWARE: the above time estimates are not very reliable
+ **** because fewer than 100 iterations have been performed
+ ************************************************************
+
+ Time step #          500
+ Time:    1.08016670      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =    1.70821750E-05
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000    
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =   0.300111324    
+ Elapsed time in hh:mm:ss =      0 h 00 m 00 s
+ Mean elapsed time per time step in seconds =    6.00222673E-04
+ Time steps done =          500  out of         9900
+ Time steps remaining =         9400
+ Estimated remaining time in seconds =    5.64209270    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 05 s
+ Estimated total run time in seconds =    5.94220448    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    5.05050516     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         1000
+ Time:    2.66350007      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.809753716    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    3.38353304E-27
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =   0.593109548    
+ Elapsed time in hh:mm:ss =      0 h 00 m 00 s
+ Mean elapsed time per time step in seconds =    5.93109580E-04
+ Time steps done =         1000  out of         9900
+ Time steps remaining =         8900
+ Estimated remaining time in seconds =    5.27867508    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 05 s
+ Estimated total run time in seconds =    5.87178469    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    10.1010103     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         1500
+ Time:    4.24683332      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810961664    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    4.98827571E-15
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =   0.993836641    
+ Elapsed time in hh:mm:ss =      0 h 00 m 00 s
+ Mean elapsed time per time step in seconds =    6.62557781E-04
+ Time steps done =         1500  out of         9900
+ Time steps remaining =         8400
+ Estimated remaining time in seconds =    5.56548500    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 05 s
+ Estimated total run time in seconds =    6.55932188    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 06 s
+ We have done    15.1515150     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         2000
+ Time:    5.83016682      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.809795082    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    4.96111225E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    1.28485942    
+ Elapsed time in hh:mm:ss =      0 h 00 m 01 s
+ Mean elapsed time per time step in seconds =    6.42429688E-04
+ Time steps done =         2000  out of         9900
+ Time steps remaining =         7900
+ Estimated remaining time in seconds =    5.07519436    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 05 s
+ Estimated total run time in seconds =    6.36005402    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 06 s
+ We have done    20.2020206     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         2500
+ Time:    7.41349983      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810188890    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.34730621E-11
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    1.57667458    
+ Elapsed time in hh:mm:ss =      0 h 00 m 01 s
+ Mean elapsed time per time step in seconds =    6.30669878E-04
+ Time steps done =         2500  out of         9900
+ Time steps remaining =         7400
+ Estimated remaining time in seconds =    4.66695690    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 04 s
+ Estimated total run time in seconds =    6.24363136    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 06 s
+ We have done    25.2525253     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         3000
+ Time:    8.99683380      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.809985816    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.08768845E-11
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    1.86755371    
+ Elapsed time in hh:mm:ss =      0 h 00 m 01 s
+ Mean elapsed time per time step in seconds =    6.22517895E-04
+ Time steps done =         3000  out of         9900
+ Time steps remaining =         6900
+ Estimated remaining time in seconds =    4.29537344    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 04 s
+ Estimated total run time in seconds =    6.16292763    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 06 s
+ We have done    30.3030300     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         3500
+ Time:    10.5801668      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810213089    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.34438552E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    2.16036248    
+ Elapsed time in hh:mm:ss =      0 h 00 m 02 s
+ Mean elapsed time per time step in seconds =    6.17246435E-04
+ Time steps done =         3500  out of         9900
+ Time steps remaining =         6400
+ Estimated remaining time in seconds =    3.95037723    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 03 s
+ Estimated total run time in seconds =    6.11073971    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 06 s
+ We have done    35.3535347     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         4000
+ Time:    12.1634998      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810665488    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.64915735E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    2.45171356    
+ Elapsed time in hh:mm:ss =      0 h 00 m 02 s
+ Mean elapsed time per time step in seconds =    6.12928357E-04
+ Time steps done =         4000  out of         9900
+ Time steps remaining =         5900
+ Estimated remaining time in seconds =    3.61627746    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 03 s
+ Estimated total run time in seconds =    6.06799078    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 06 s
+ We have done    40.4040413     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         4500
+ Time:    13.7468338      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.809950411    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.78503433E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    2.74307966    
+ Elapsed time in hh:mm:ss =      0 h 00 m 02 s
+ Mean elapsed time per time step in seconds =    6.09573268E-04
+ Time steps done =         4500  out of         9900
+ Time steps remaining =         5400
+ Estimated remaining time in seconds =    3.29169559    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 03 s
+ Estimated total run time in seconds =    6.03477526    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 06 s
+ We have done    45.4545441     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         5000
+ Time:    15.3301668      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810289502    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.46260952E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    3.03403807    
+ Elapsed time in hh:mm:ss =      0 h 00 m 03 s
+ Mean elapsed time per time step in seconds =    6.06807589E-04
+ Time steps done =         5000  out of         9900
+ Time steps remaining =         4900
+ Estimated remaining time in seconds =    2.97335720    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 02 s
+ Estimated total run time in seconds =    6.00739527    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 06 s
+ We have done    50.5050507     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         5500
+ Time:    16.9134998      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810087800    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.76491891E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    3.32315946    
+ Elapsed time in hh:mm:ss =      0 h 00 m 03 s
+ Mean elapsed time per time step in seconds =    6.04210829E-04
+ Time steps done =         5500  out of         9900
+ Time steps remaining =         4400
+ Estimated remaining time in seconds =    2.65852761    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 02 s
+ Estimated total run time in seconds =    5.98168707    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    55.5555573     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         6000
+ Time:    18.4968338      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810430825    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.00819006E-11
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    3.61403513    
+ Elapsed time in hh:mm:ss =      0 h 00 m 03 s
+ Mean elapsed time per time step in seconds =    6.02339220E-04
+ Time steps done =         6000  out of         9900
+ Time steps remaining =         3900
+ Estimated remaining time in seconds =    2.34912300    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 02 s
+ Estimated total run time in seconds =    5.96315813    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    60.6060600     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         6500
+ Time:    20.0801659      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810209095    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.95534558E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    3.90571475    
+ Elapsed time in hh:mm:ss =      0 h 00 m 03 s
+ Mean elapsed time per time step in seconds =    6.00879197E-04
+ Time steps done =         6500  out of         9900
+ Time steps remaining =         3400
+ Estimated remaining time in seconds =    2.04298925    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 02 s
+ Estimated total run time in seconds =    5.94870377    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    65.6565628     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         7000
+ Time:    21.6634998      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.811080456    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.81574197E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    4.19570875    
+ Elapsed time in hh:mm:ss =      0 h 00 m 04 s
+ Mean elapsed time per time step in seconds =    5.99386985E-04
+ Time steps done =         7000  out of         9900
+ Time steps remaining =         2900
+ Estimated remaining time in seconds =    1.73822224    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 01 s
+ Estimated total run time in seconds =    5.93393087    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    70.7070694     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         7500
+ Time:    23.2468338      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810203671    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.59426635E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    4.48624134    
+ Elapsed time in hh:mm:ss =      0 h 00 m 04 s
+ Mean elapsed time per time step in seconds =    5.98165498E-04
+ Time steps done =         7500  out of         9900
+ Time steps remaining =         2400
+ Estimated remaining time in seconds =    1.43559718    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 01 s
+ Estimated total run time in seconds =    5.92183876    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    75.7575760     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         8000
+ Time:    24.8301659      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.809979498    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.35282234E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    4.77990103    
+ Elapsed time in hh:mm:ss =      0 h 00 m 04 s
+ Mean elapsed time per time step in seconds =    5.97487611E-04
+ Time steps done =         8000  out of         9900
+ Time steps remaining =         1900
+ Estimated remaining time in seconds =    1.13522649    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 01 s
+ Estimated total run time in seconds =    5.91512728    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    80.8080826     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         8500
+ Time:    26.4134998      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810151696    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.02572982E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    5.07109070    
+ Elapsed time in hh:mm:ss =      0 h 00 m 05 s
+ Mean elapsed time per time step in seconds =    5.96598897E-04
+ Time steps done =         8500  out of         9900
+ Time steps remaining =         1400
+ Estimated remaining time in seconds =   0.835238457    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 00 s
+ Estimated total run time in seconds =    5.90632915    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    85.8585892     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         9000
+ Time:    27.9968338      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810127199    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.26636719E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    5.36195803    
+ Elapsed time in hh:mm:ss =      0 h 00 m 05 s
+ Mean elapsed time per time step in seconds =    5.95773163E-04
+ Time steps done =         9000  out of         9900
+ Time steps remaining =          900
+ Estimated remaining time in seconds =   0.536195815    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 00 s
+ Estimated total run time in seconds =    5.89815426    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    90.9090881     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         9500
+ Time:    29.5801659      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810078919    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.43648892E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    5.65327644    
+ Elapsed time in hh:mm:ss =      0 h 00 m 05 s
+ Mean elapsed time per time step in seconds =    5.95081772E-04
+ Time steps done =         9500  out of         9900
+ Time steps remaining =          400
+ Estimated remaining time in seconds =   0.238032699    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 00 s
+ Estimated total run time in seconds =    5.89130926    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    95.9595947     % of that
+ The run will finish approximately on (in local time): Mon Dec 14, 2026 10:42
+
+ Time step #         9900
+ Time:    30.8468342      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.810245931    
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.52699464E-12
+ Max of strain, epsilondev_crust_mantle  =   0.00000000    
+ Elapsed time in seconds =    5.88627005    
+ Elapsed time in hh:mm:ss =      0 h 00 m 05 s
+ Mean elapsed time per time step in seconds =    5.94572688E-04
+ Time steps done =         9900  out of         9900
+ Time steps remaining =            0
+ Estimated remaining time in seconds =    0.00000000    
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 00 s
+ Estimated total run time in seconds =    5.88627005    
+ Estimated total run time in hh:mm:ss =      0 h 00 m 05 s
+ We have done    100.000000     % of that
+
+ Writing the seismograms
+ Component: .sem
+ Total number of time steps written:         9900
+ Writing the seismograms in parallel took    1.35161376      seconds
+
+ Time-Loop Complete. Timing info:
+ Total elapsed time in seconds =    7.24339199    
+ Total elapsed time in hh:mm:ss =      0 h 00 m 07 s
+
+ finalizing simulation
+
+ End of the simulation
+
