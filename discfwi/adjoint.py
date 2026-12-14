@@ -25,7 +25,9 @@ def cc_traveltime(t, obs, syn, i1, i2, period_min, period_max, taper, t0=obspy.U
     Adjoint source for the window [t[i1], t[i2-1]].
     t: time axis (s after the centroid), obs/syn: transverse displacement on t.
     taper: Hann taper fraction at EACH end of the window.
-    Returns (misfit, adjoint source on t in forward time).
+    Returns (misfit, adjoint source on t in forward time, time shift in s).
+    The time shift is pyadjoint's own measurement (dt > 0: observed later);
+    misfit = 0.5 * shift^2.
     """
     config = pyadjoint.get_config("cc_traveltime", min_period=period_min, max_period=period_max,
                                   taper_type="hann", taper_percentage=2 * taper,   # pyadjoint: both ends
@@ -34,7 +36,7 @@ def cc_traveltime(t, obs, syn, i1, i2, period_min, period_max, taper, t0=obspy.U
     adj = pyadjoint.calculate_adjoint_source(observed=_trace(obs, t, t0, net, sta),
                                              synthetic=_trace(syn, t, t0, net, sta),
                                              config=config, windows=window)
-    return adj.misfit, adj.adjoint_source[::-1]
+    return adj.misfit, adj.adjoint_source[::-1], adj.window_stats[0]["tshift"]
 
 
 def transverse_to_ne(adj_t, baz):

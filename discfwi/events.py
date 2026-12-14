@@ -7,7 +7,9 @@ reference time for everything in this toolkit.
 """
 import glob
 import os
+import re
 from collections import namedtuple
+import numpy as np
 import obspy
 from obspy.geodetics import locations2degrees
 
@@ -79,6 +81,22 @@ def write_cmtsolution(ev, folder):
 
 
 def read_cmtsolution(path):
-    """Event tuple (centroid time, lat, lon, depth, Mw) from a CMTSOLUTION file."""
-    ev = obspy.read_events(path)[0]
-    return summary(ev)._replace(name=os.path.basename(os.path.dirname(os.path.abspath(path))))
+    """
+    Event tuple from a CMTSOLUTION file, read the way SPECFEM reads it
+    (src/specfem3D/get_cmt.f90):
+      line 1    : the first six numbers are year, month, day, hour, minute, second
+                  (the data-source label before them can be 'PDE', ' PDE', 'PDEQ', ...)
+      other lines: 'label: value'
+    time = PDE time + time shift = centroid time = time 0 of the synthetics.
+    Mw from the moment tensor (dyne-cm), Mw = 2/3 (log10(M0) - 16.1), as GCMT.
+    The event name is the name of the folder the file is in.
+    """
+    lines = open(path).read().splitlines()
+    yr, mo, da, ho, mi, sec = re.findall(r"\d+\.?\d*", lines[0])[:6]
+    pde = obspy.UTCDateTime(int(yr), int(mo), int(da), int(ho), int(mi)) + float(sec)
+    v = {l.split(":")[0].strip(): float(l.split(":")[1]) for l in lines[1:] if ":" in l
+         and l.split(":")[0].strip() != "event name"}
+    m = [v["Mrr"], v["Mtt"], v["Mpp"], v["Mrt"], v["Mrp"], v["Mtp"]]
+    m0 = np.sqrt(0.5 * (m[0]**2 + m[1]**2 + m[2]**2) + m[3]**2 + m[4]**2 + m[5]**2)
+    return Event(os.path.basename(os.path.dirname(os.path.abspath(path))), pde + v["time shift"],
+                 v["latitude"], v["longitude"], v["depth"], float(2.0 / 3.0 * (np.log10(m0) - 16.1)))

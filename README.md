@@ -136,15 +136,20 @@ the new fit is a plain least-squares projection.
 - **Quality control** (`CC_MIN`, `DT_MAX`, `SNR_MIN`) is set to first guesses.
   Look at `measurements.csv` and `time_shifts.png` of the first event before
   trusting the numbers; single-trace precursors are weak.
-- **Window length**: with ±20 s windows and periods up to 250 s, a long precursor
-  pulse is cut by the window and the measured shift is biased towards zero.
-  The adjoint source is consistent with the measurement, but keep it in mind
-  when interpreting time shifts.
+- **Window length**: a ±20 s window is shorter than the dominant period of the
+  precursors in the 22–250 s band. The cross-correlation shift is then biased
+  towards zero. On the PREM test run (NEX 64, dominant period 67–100 s), a true
+  delay of 4 s was measured as 1.1–1.7 s with ±20 s windows; ±40 s windows or a
+  22–50 s band recovered 3–4 s. The adjoint source is still consistent with the
+  measurement (the gradient is correct for this misfit), but time-shift maps
+  underestimate the delays. The real runs (NEX 256, smaller events) have more
+  short-period energy, so the bias will be smaller there; check it on the first event.
 - **`ELLIPTICITY`** in `config.py` must match the Par_file of the run that made the
   kernels (the old synthetic runs had it off).
 - SPECFEM's Legendre recursion is slightly inaccurate near the poles at high order;
   for realistic topography this changes depths by less than 20 m (tested).
 - Steps 02 and 03 have not been run against real FDSN data yet.
+- `runs/` holds small outputs of test runs on Daint, used by the tests.
 
 ## Tests
 
@@ -152,4 +157,5 @@ the new fit is a plain least-squares projection.
 python tests/test_sh.py           # spherical harmonics vs SPECFEM's Fortran
 python tests/test_toolkit.py      # geometry, event selection, kernels + step 05
 python tests/test_pipeline.py     # toy event: steps 01 and 04 end to end
+python tests/test_specfem_output.py   # step 04 on real SPECFEM output (runs/prem_test)
 ```

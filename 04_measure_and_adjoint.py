@@ -65,7 +65,14 @@ for s in stations:
     t, comps, band = syn
     syn_T = rotate_ne_rt(filtered(comps["N"], t), filtered(comps["E"], t), s["baz_deg"])[1]
     o = obs_T[0]
-    obs_on_t = np.interp(t, (o.stats.starttime - ev.time) + o.times(), o.data, left=0.0, right=0.0)
+    t_obs = (o.stats.starttime - ev.time) + o.times()
+    obs_on_t = np.interp(t, t_obs, o.data, left=0.0, right=0.0)
+
+    # the whole window must lie inside the synthetic and the observed record
+    t1, t2 = t_arr - C.HALF_WINDOW, t_arr + C.HALF_WINDOW
+    if t1 < max(t[0], t_obs[0]) or t2 > min(t[-1], t_obs[-1]):
+        row["reason"] = "window outside record"
+        continue
 
     # measurement and quality control
     m = measure.measure(t, obs_on_t, syn_T, t_arr, measure.first_arrival(ev.depth_km, s["dist_deg"]),
@@ -76,12 +83,12 @@ for s in stations:
         continue
 
     # adjoint source on T -> N, E -> files
-    misfit, adj_T = adjoint.cc_traveltime(t, obs_on_t, syn_T, m["i1"], m["i2"],
-                                          C.PERIOD_MIN, C.PERIOD_MAX, C.TAPER, ev.time, net, sta)
+    misfit, adj_T, shift = adjoint.cc_traveltime(t, obs_on_t, syn_T, m["i1"], m["i2"],
+                                                 C.PERIOD_MIN, C.PERIOD_MAX, C.TAPER, ev.time, net, sta)
     adj_N, adj_E = adjoint.transverse_to_ne(adj_T, s["baz_deg"])
     specfem_io.write_adjoint_sources(os.path.join(out, "SEM"), net, sta, band, t, adj_N, adj_E)
     total_misfit += misfit
-    row.update(misfit=round(misfit, 4), kept=True)
+    row.update(dt=round(shift, 2), misfit=round(misfit, 4), kept=True)   # dt from pyadjoint, matches the misfit
     kept_lines += [l for l in stations_lines if l.split()[:2] == [sta, net]]
 
 # outputs
