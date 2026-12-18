@@ -51,7 +51,8 @@ collections = []
 for name in names:
     c, skipped = stacks.collect_event(os.path.join(C.WORKDIR, "events", name), os.path.join(C.WORKDIR, "data", name),
                                       C.PHASES, C.DIST_MIN, C.DIST_MAX, C.PERIOD_MIN, C.STACK_PERIOD_MAX,
-                                      snr_min=C.SS_SNR_MIN, cc_min=C.SS_CC_MIN)
+                                      snr_min=C.SS_SNR_MIN, cc_min=C.SS_CC_MIN,
+                                      window_snr_min=getattr(C, "WINDOW_SNR_MIN", 5.0))
     print(f"{name}: {len(c['y'])} traces used, skipped {skipped}")
     if len(c["y"]) >= 10:
         report(name, c, os.path.join(C.WORKDIR, "data", name, "precursor_stack.png"))

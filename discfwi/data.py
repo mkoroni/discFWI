@@ -40,7 +40,7 @@ def download(event, out_dir, dist_min, dist_max, record_minutes, channels, provi
         location_priorities=["", "00", "10", "01", "20"],
         minimum_interstation_distance_in_m=0,
     )
-    MassDownloader(providers=providers).download(
+    MassDownloader(providers=providers, configure_logging=False).download(   # no INFO spam
         domain, restrictions,
         mseed_storage=os.path.join(out_dir, "raw"),
         stationxml_storage=os.path.join(out_dir, "stations"))
@@ -93,6 +93,8 @@ def process_event(event, data_dir, period_min, period_max, dt, region=None):
             st = process_station(st, inv, event.time, baz, period_min, period_max, dt)
             if len(st.select(component="T")) != 1:
                 raise ValueError("no transverse component")
+            if not all(np.all(np.isfinite(tr.data)) for tr in st):
+                raise ValueError("bad samples (NaN)")
         except Exception as e:
             skipped[type(e).__name__] = skipped.get(type(e).__name__, 0) + 1
             continue

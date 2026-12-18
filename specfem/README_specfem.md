@@ -79,6 +79,53 @@ tar xzf synthetics_C201704282023A.tar.gz -C synthetics/C201704282023A
 python 04_measure_and_adjoint.py C201704282023A S670S synthetics/C201704282023A/OUTPUT_FILES
 ```
 
+## A batch of forward runs (December: about 25 events)
+
+The same steps for many events at once. Do one test run first: it gives the real
+node hours per run before the rest of the allocation goes.
+
+**1. Pick and pack the events** (laptop, in `discFWI_clean`, after step 03b with all events):
+```bash
+python 03f_daint_batch.py
+scp work/batch/batch1.tar.gz daint:~/
+```
+It takes the 25 events with the most stacked traces and prints their share of the stack
+and a node-hour estimate.
+
+**2. The test run: the first event only** (on Daint, outside the uenv):
+```bash
+cd ~ && tar xzf batch1.tar.gz
+cd ~/discFWI && git pull
+bash specfem/submit_batch.sh ~/batch1 1
+```
+When it has finished, the real cost and the size of the output:
+```bash
+sacct -j <jobid> --format=JobID,Elapsed,NNodes,State
+du -sh /ritom/scratch/cscs/mkoroni/discfwi_runs/<EVENT>/OUTPUT_FILES
+```
+Node hours = Elapsed (in hours) × NNodes. Check `tail -3 OUTPUT_FILES/output_solver.txt` too.
+
+**3. The rest** (events with a run folder are skipped, so the test event is not run again):
+```bash
+bash specfem/submit_batch.sh ~/batch1
+squeue --me
+```
+
+**4. All synthetics to the laptop** (on Daint, when all jobs are done):
+```bash
+cd /ritom/scratch/cscs/mkoroni/discfwi_runs
+tar czf ~/synthetics_batch1.tar.gz $(sed 's|$|/OUTPUT_FILES|' ~/batch1/events.txt)
+```
+then on the laptop, in `discFWI_clean`:
+```bash
+scp daint:~/synthetics_batch1.tar.gz .
+mkdir -p synthetics
+tar xzf synthetics_batch1.tar.gz -C synthetics
+python 06_compare_synthetic_stacks.py
+```
+The ascii seismograms are large (a few hundred MB per event is likely; `du -sh` after
+the test run says how large). Check the size before packing all events.
+
 ## Kernel run (later, same run folder)
 
 After step 04 has made the adjoint sources for one phase (laptop: `work/adjoint/<EVENT>/<PHASE>/`),

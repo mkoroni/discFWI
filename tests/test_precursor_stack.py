@@ -42,6 +42,49 @@ lag, cc, amp = stacks._best_lag(x, g, ref, 0.0, stacks.MAX_LAG)
 assert abs(lag - 2.3) < 0.2 and cc < -0.99 and abs(amp + 3.7) < 0.2, (lag, cc, amp)
 print(f"SS alignment: lag {lag:.2f} s (true 2.30), correlation {cc:.3f}, amplitude {amp:.2f} (true -3.70): ok")
 
+prem = TauPyModel("prem")
+# ---------------------------------------------------------------- 1b. a nearly antisymmetric SS pulse
+# At 22-75 s, SS looks like a Hilbert-transformed pulse: two lobes of almost equal size.
+# Every trace must be aligned on the SAME lobe (polarity free), or the stack mixes the two.
+def one_lobe_check(root):
+    rng = np.random.default_rng(3)
+    shutil.rmtree(root, ignore_errors=True)
+    e = events.load_catalog(os.path.join(os.path.dirname(obspy.__file__), "io", "ndk", "tests", "data",
+                                         "multiple_events.ndk"))[0]
+    o = e.preferred_origin()
+    o.latitude, o.longitude, o.depth = 2.0, 96.0, 20000.0
+    events.write_cmtsolution(e, os.path.join(root, "events", "EV"))
+    ev = events.read_cmtsolution(os.path.join(root, "events", "EV", "CMTSOLUTION"))
+    tt_ = np.arange(-300.0, 3300.0, 1.0)
+    proc, rows = obspy.Stream(), []
+    for n, dist in enumerate(np.linspace(115.0, 155.0, 60)):
+        lat, lon = geometry.destination(ev.lat, ev.lon, 45.0, dist)
+        d, baz, mlat, mlon = geometry.station_geometry(ev.lat, ev.lon, lat, lon)
+        t_ss = prem.get_travel_times(ev.depth_km, d, ["SS"])[0].time
+        x = (tt_ - t_ss) / 7.5
+        y = rng.choice([-1, 1]) * rng.uniform(0.5, 2.0) * (-x * np.exp(-x ** 2) + rng.normal(0, 0.01, tt_.size))
+        tr = obspy.Trace(y)
+        tr.stats.update(dict(network="XX", station=f"S{n:03d}", channel="LHT", delta=1.0, starttime=ev.time + tt_[0]))
+        proc += bandpass(tr, 22.0, 250.0)
+        rows.append(dict(net="XX", sta=f"S{n:03d}", lat=lat, lon=lon, elev_m=0.0, dist_deg=round(d, 3),
+                         baz_deg=round(baz, 3), mid_lat=round(mlat, 3), mid_lon=round(mlon, 3)))
+    os.makedirs(os.path.join(root, "data", "EV"))
+    proc.write(os.path.join(root, "data", "EV", "proc.mseed"), format="MSEED")
+    data.write_station_table(os.path.join(root, "data", "EV", "stations.csv"), rows)
+    c, _ = stacks.collect_event(os.path.join(root, "events", "EV"), os.path.join(root, "data", "EV"),
+                                {"S400S": "S^400S"}, 100.0, 160.0, 22.0, 75.0)
+    win = np.isin(stacks.TAU, stacks.SS_WIN)
+    mean = np.nanmean(c["y"][:, win], axis=0)
+    corr = [np.corrcoef(y[win], mean)[0, 1] for y in c["y"]]
+    return len(c["y"]), min(corr), float(np.max(np.abs(mean))), float(mean[stacks.SS_WIN == 0][0])
+
+
+n_one, worst, peak, at0 = one_lobe_check("/tmp/discfwi_test_lobe")
+assert n_one == 60 and worst > 0.95 and peak > 0.95, (n_one, worst, peak)
+assert abs(at0) < 0.15, at0             # time 0 at the centre of the pulse (its zero crossing here), not on a lobe
+print(f"antisymmetric SS: all {n_one} traces on the same lobe (worst correlation with the mean {worst:.3f}), "
+      f"time 0 at the pulse centre (stack there {at0:+.2f}): ok")
+
 # ---------------------------------------------------------------- fake data
 prem = TauPyModel("prem")
 REGION = (48.0, 160.0, 15.0)

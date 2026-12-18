@@ -22,6 +22,7 @@ import os
 import numpy as np
 import obspy
 from . import events, data, measure, geometry
+from scipy.signal import hilbert
 from .processing import bandpass
 
 TAU = np.arange(-350.0, 61.0, 1.0)     # time relative to the observed SS (s)
@@ -32,8 +33,14 @@ SS_WIN = np.arange(-30.0, 31.0, 1.0)   # SS pulse window for aligning SS
 MEAS_WIN = np.arange(-15.0, 16.0, 1.0) # shorter window for measuring precursors: less cross-talk
                                        # between S400S and S670S (tested: 410 bias from a +-4 s 660
                                        # signal drops from ~0.7 to ~0.4 s)
-MAX_LAG = 10                           # s, SS alignment search
+MAX_LAG = 20                           # s, SS alignment search around the PREM SS. Wider than
+                                       # the ~15 s between the two SS lobes, so a trace can always
+                                       # reach the right lobe (see collect_event, step 2)
 SEARCH = 15                            # s, precursor search around the PREM time
+MIN_EVENTS = 10                        # from this many events on, test by event (see analyse)
+CENTRE_SEARCH = 12                     # s, from the aligned lobe to the centre of the SS pulse
+NOISE_WIN = (-300.0, -50.0)            # s before SS: window for the window_snr_min test
+KEYS = ("y", "dist", "mid_lat", "mid_lon", "cc", "event", "station")   # one value per trace
 
 
 def relative_to_ss(phase, depth_km, dist):
@@ -71,11 +78,28 @@ def _best_lag(x, grid, ref, centre, max_lag):
 
 
 def collect_event(event_dir, data_dir, phases, dist_min, dist_max, period_min, period_max,
-                  snr_min=3.0, cc_min=0.8, iterations=3):
+                  snr_min=3.0, cc_min=0.8, iterations=3, window_snr_min=0.0):
     """
     SS-aligned, SS-normalised transverse traces of one event, on TAU.
     Returns a dict of arrays (y, dist, mid_lat, mid_lon, cc, shift per phase)
     and a dict of skip reasons.
+
+    Two noise tests, both in the stacking band:
+      snr_min        : SS amplitude / rms of the noise before the first arrival
+      window_snr_min : SS amplitude / rms in NOISE_WIN before SS, where the precursors
+                       are (0 = off). A station can be quiet before P and noisy later
+                       (horizontal tilt noise, S coda); this catches it. Precursors are
+                       2-3% of SS, so they barely change this rms: the cut does not
+                       select for them.
+
+    SS alignment: at 22-75 s, SS is nearly antisymmetric (a Hilbert-transformed S pulse),
+    so its positive and negative lobes are almost equally large. Picking the largest lobe
+    of each trace is then a coin flip: some traces would be aligned on one lobe, others
+    on the other (flipped, ~15 s apart), and the stack would mix the two. So all traces
+    are first aligned to ONE trace (the one with the best SS signal-to-noise), then to
+    the event's stacked pulse. The search (+-MAX_LAG around the PREM SS) is wider than
+    the lobe spacing, so each trace takes the lobe that matches best. Finally time 0 is moved
+    to the centre of the stacked pulse (step 2b).
     """
     ev = events.read_cmtsolution(os.path.join(event_dir, "CMTSOLUTION"))
     obs = obspy.read(os.path.join(data_dir, "proc.mseed"))
@@ -91,12 +115,16 @@ def collect_event(event_dir, data_dir, phases, dist_min, dist_max, period_min, p
         if not (dist_min <= d <= dist_max) or len(st) == 0:
             skip("distance / no T")
             continue
+        if not np.all(np.isfinite(st[0].data)):
+            skip("bad samples (NaN)")
+            continue
         tr = bandpass(st[0].copy(), period_min, period_max)
         t = (tr.stats.starttime - ev.time) + tr.times()
         t_ss = measure.predicted_arrival("SS", ev.depth_km, d)
         x = _at(tr.data, t - t_ss, GRID)
-        near = np.abs(GRID) <= 20
-        if np.any(np.isnan(x[near])) or np.any(np.isnan(_at(x, GRID, TAU[[0, -1]]))):
+        near = np.abs(GRID) <= MAX_LAG
+        edge = MAX_LAG + CENTRE_SEARCH                                            # TAU after any shift
+        if np.any(np.isnan(_at(x, GRID, [TAU[0] - edge, TAU[-1] + edge]))):
             skip("record too short")
             continue
         k = int(np.argmax(np.abs(np.where(near, x, 0.0))))
@@ -105,24 +133,49 @@ def collect_event(event_dir, data_dir, phases, dist_min, dist_max, period_min, p
         if noise.size < 50 or abs(x[k]) < snr_min * np.sqrt(np.mean(noise ** 2)):
             skip("weak SS")
             continue
-        raw.append(dict(x=x, lag=GRID[k], amp=x[k], s=s))
+        before = (GRID >= NOISE_WIN[0]) & (GRID <= NOISE_WIN[1])
+        if window_snr_min > 0 and abs(x[k]) < window_snr_min * np.sqrt(np.nanmean(x[before] ** 2)):
+            skip("noisy before SS")
+            continue
+        raw.append(dict(x=x, lag=GRID[k], amp=x[k], s=s, snr=abs(x[k]) / np.sqrt(np.mean(noise ** 2))))
 
-    # 2. align on the event's own stacked SS pulse (repeat: the pulse sharpens as alignment improves)
-    for _ in range(iterations):
+    # 2. align: first on the cleanest trace's SS pulse, then on the event's stacked pulse
+    #    (repeat: the pulse sharpens as alignment improves). Polarity is free (radiation pattern).
+    if raw:
+        best_trace = max(raw, key=lambda r: r["snr"])
+        ref = _at(best_trace["x"], GRID, SS_WIN + best_trace["lag"]) / best_trace["amp"]
+    for it in range(iterations + 1):
         if not raw:
             break
-        ref = np.nanmean([_at(r["x"], GRID, SS_WIN + r["lag"]) / r["amp"] for r in raw], axis=0)
+        if it > 0:
+            ref = np.nanmean([_at(r["x"], GRID, SS_WIN + r["lag"]) / r["amp"] for r in raw], axis=0)
         ref /= np.max(np.abs(ref))
         for r in raw:
-            best = _best_lag(r["x"], GRID, ref, r["lag"], MAX_LAG)
+            best = _best_lag(r["x"], GRID, ref, 0.0, MAX_LAG)
             if best is not None:
                 r["lag"], r["cc"], r["amp"] = best
+    # 2b. time 0 = centre of the event's stacked SS pulse (its envelope peak), not a lobe:
+    #     the same point for data and synthetics, whichever lobe the alignment used.
+    #     (The precursor measurement uses a +-15 s window around this time, so data and
+    #     synthetics must agree on it for SS ringing to cancel in data minus synthetics.)
+    if raw:
+        win = np.arange(-60.0, 61.0, 1.0)
+        pulse = np.nanmean([_at(r["x"], GRID, win + r["lag"]) / r["amp"] for r in raw], axis=0)
+        env = np.where(np.abs(win) <= CENTRE_SEARCH, np.abs(hilbert(np.nan_to_num(pulse))), 0.0)
+        k = int(np.argmax(env))
+        centre = win[k]
+        if 0 < k < win.size - 1 and env[k - 1] > 0 and env[k + 1] > 0:          # sub-sample
+            den = env[k - 1] - 2 * env[k] + env[k + 1]
+            if den < 0:
+                centre += 0.5 * (env[k - 1] - env[k + 1]) / den
+        for r in raw:
+            r["lag"] += centre
     kept = [r for r in raw if abs(r.get("cc", 0.0)) >= cc_min]
     if len(kept) < len(raw):
         skipped["SS shape (cc)"] = len(raw) - len(kept)
 
     # 3. normalised traces on TAU, and the moveout shift of each phase to REF_DIST
-    out = dict(y=[], dist=[], mid_lat=[], mid_lon=[], cc=[], event=[], shift={p: [] for p in phases})
+    out = dict(y=[], dist=[], mid_lat=[], mid_lon=[], cc=[], event=[], station=[], shift={p: [] for p in phases})
     for r in kept:
         out["y"].append(_at(r["x"], GRID, TAU + r["lag"]) / r["amp"])
         out["dist"].append(r["s"]["dist_deg"])
@@ -130,6 +183,7 @@ def collect_event(event_dir, data_dir, phases, dist_min, dist_max, period_min, p
         out["mid_lon"].append(r["s"]["mid_lon"])
         out["cc"].append(abs(r["cc"]))
         out["event"].append(ev.name)
+        out["station"].append(f"{r['s']['net']}.{r['s']['sta']}")
         for p, taup_name in phases.items():     # moves the precursor to its time at REF_DIST, REF_DEPTH
             out["shift"][p].append(relative_to_ss(taup_name, REF_DEPTH, REF_DIST)
                                    - relative_to_ss(taup_name, ev.depth_km, r["s"]["dist_deg"]))
@@ -138,18 +192,37 @@ def collect_event(event_dir, data_dir, phases, dist_min, dist_max, period_min, p
 
 def _arrays(c):
     c = dict(c)
-    for k in ("y", "dist", "mid_lat", "mid_lon", "cc", "event"):
+    for k in KEYS:
         c[k] = np.array(c[k])
     c["shift"] = {p: np.array(v) for p, v in c["shift"].items()}
     return c
 
 
+def event_signs(collections):
+    """+1 or -1 per event, so that all events' stacked SS pulses have the same polarity.
+    SS is nearly antisymmetric at these periods, so after alignment (time 0 at the pulse
+    centre) the sign of an event is arbitrary: one event can come out as (+, -) and the
+    next as (-, +), and the two would cancel. Reference: the event with the most traces,
+    then the weighted mean of all events."""
+    win = np.isin(TAU, SS_WIN)
+    pulses = [np.nan_to_num(np.nanmean(c["y"][:, win], axis=0)) for c in collections]
+    n = [len(c["y"]) for c in collections]
+    ref = pulses[int(np.argmax(n))]
+    for _ in range(2):
+        signs = [1.0 if p @ ref >= 0 else -1.0 for p in pulses]
+        ref = np.sum([s * k * p for s, k, p in zip(signs, n, pulses)], axis=0)
+    return signs
+
+
 def merge(collections):
-    """Traces of several events together."""
-    m = dict(y=[], dist=[], mid_lat=[], mid_lon=[], cc=[], event=[], shift={})
-    for c in collections:
-        for k in ("y", "dist", "mid_lat", "mid_lon", "cc", "event"):
-            m[k] += list(c[k])
+    """Traces of several events together, each event flipped as event_signs says."""
+    collections = [c for c in collections if len(c["y"])]
+    signs = event_signs(collections) if collections else []
+    m = {k: [] for k in KEYS}
+    m["shift"] = {}
+    for c, sign in zip(collections, signs):
+        for k in KEYS:
+            m[k] += list(c[k] * sign) if k == "y" else list(c[k])
         for p, v in c["shift"].items():
             m["shift"].setdefault(p, []).extend(v)
     return _arrays(m)
@@ -157,7 +230,7 @@ def merge(collections):
 
 def subset(c, keep):
     """Traces where the boolean array `keep` is True."""
-    s = {k: c[k][keep] for k in ("y", "dist", "mid_lat", "mid_lon", "cc", "event")}
+    s = {k: c[k][keep] for k in KEYS}
     s["shift"] = {p: v[keep] for p, v in c["shift"].items()}
     return s
 
@@ -198,16 +271,25 @@ def analyse(c, phases, n_boot=200, seed=0):
     Stack for each phase, measure it, and test it.
     Returns {phase: dict(stack, lo, hi, t_pred, residual, residual_std, amp, p_value, cc, seen, n)}.
 
-    residual_std : bootstrap (traces resampled with replacement) standard deviation
+    residual_std : bootstrap standard deviation of the residual
     p_value      : fraction of null stacks whose precursor amplitude reaches the observed one.
-                   Null stacks give every trace a random polarity: coherent precursors cancel,
+                   Null stacks give random polarities: coherent precursors cancel,
                    the noise level stays (cf. the noise stacks of Korenaga 2013, GJI 195).
                    Taking the best correlation within +-SEARCH s always finds something in
                    noise, so the null stacks go through exactly the same measurement.
     seen         : p_value < 0.05 and the residual is not at the edge of the search window
+
+    Noise is shared by all stations of one event (source coda, other phases, other
+    earthquakes), so it does not average out over the traces of one event. With at
+    least MIN_EVENTS events, the bootstrap resamples whole EVENTS and the null stacks
+    flip whole events. With fewer (e.g. one-event stacks), traces are used instead:
+    then p_value is too optimistic.
     """
     rng = np.random.default_rng(seed)
     n = len(c["y"])
+    names, idx = np.unique(c["event"], return_inverse=True)
+    by_event = len(names) >= MIN_EVENTS
+    members = [np.flatnonzero(idx == k) for k in range(len(names))]
     ref = ss_pulse(c["y"])
     res = {}
     for p, taup_name in phases.items():
@@ -216,11 +298,15 @@ def analyse(c, phases, n_boot=200, seed=0):
         resid, cc, amp = measure_precursor(st, t_pred, ref)
         boots, b_res, null_amp = [], [], []
         for _ in range(n_boot):
-            i = rng.integers(0, n, n)
+            if by_event:
+                i = np.concatenate([members[k] for k in rng.integers(0, len(names), len(names))])
+                signs = rng.choice([-1.0, 1.0], len(names))[idx]
+            else:
+                i = rng.integers(0, n, n)
+                signs = rng.choice([-1.0, 1.0], n)
             b = stack(c["y"][i], c["shift"][p][i])
             b_res.append(measure_precursor(b, t_pred, ss_pulse(c["y"][i]))[0])
             boots.append(b)
-            signs = rng.choice([-1.0, 1.0], n)
             null_amp.append(measure_precursor(stack(c["y"] * signs[:, None], c["shift"][p]), t_pred, ref)[2])
         lo, hi = np.nanpercentile(boots, [2.5, 97.5], axis=0)
         p_value = float(np.mean(np.array(null_amp) >= amp))
@@ -272,17 +358,27 @@ def plot_stacks(c, res, phases, dist_min, dist_max, title, filename):
     colours = ["tab:red", "tab:blue", "tab:green"]
     fig, axes = plt.subplots(1, 1 + len(phases), figsize=(14, 6),
                              gridspec_kw={"width_ratios": [1.3] + [1] * len(phases)})
+    # record section: mean trace in 2-degree bins (aligned on SS, no moveout), as in classic SS-precursor figures
     ax = axes[0]
     n = len(c["y"])
-    gain = 0.5 * (np.ptp(c["dist"]) + 1) / max(n, 1) / 0.1
-    for i in np.argsort(c["dist"]):
-        ax.plot(TAU, c["dist"][i] + gain * np.clip(c["y"][i], -0.3, 0.3), "k", lw=0.3)
+    width, gain, clip = 2.0, 15.0, 0.1             # gain: degrees of offset per 1 x SS; clipped at 10% of SS
+    edges = np.arange(np.floor(dist_min), dist_max + width, width)
+    for a, b in zip(edges[:-1], edges[1:]):
+        inside = (c["dist"] >= a) & (c["dist"] < b)
+        if inside.sum() < 2:
+            continue
+        d = 0.5 * (a + b)
+        w = d + gain * np.clip(c["y"][inside].mean(axis=0), -clip, clip)
+        ax.plot(TAU, w, "k", lw=0.6)
+        ax.fill_between(TAU, d, w, where=w > d, color="k", lw=0)
+        ax.text(TAU[-1] + 3, d, str(int(inside.sum())), fontsize=6, va="center", color="grey")
     dd = np.linspace(dist_min, dist_max, 30)
     for (p, taup_name), col in zip(phases.items(), colours):
         ax.plot([relative_to_ss(taup_name, REF_DEPTH, x) for x in dd], dd, color=col, lw=1, label=f"PREM {p}")
-    ax.set_xlim(TAU[0], TAU[-1])
+    ax.set_xlim(TAU[0], TAU[-1]); ax.set_ylim(dist_min - width, dist_max + width)
     ax.set_xlabel("time relative to SS (s)"); ax.set_ylabel("distance (deg)")
-    ax.set_title(f"{title}: {n} traces, aligned on SS (clipped at 0.3)", fontsize=10)
+    ax.set_title(f"{title}: {n} traces in {width:.0f}-deg bins (number right), clipped at {clip:.0%} of SS",
+                 fontsize=9)
     ax.legend(fontsize=8, loc="lower left")
     for ax, (p, _), col in zip(axes[1:], phases.items(), colours):
         r = res[p]
@@ -300,7 +396,7 @@ def plot_stacks(c, res, phases, dist_min, dist_max, title, filename):
     plt.close(fig)
 
 
-def plot_caps(rows, phases, region, filename):
+def plot_caps(rows, phases, region, filename, what="SS residual"):
     """Map of cap residuals per phase (filled = seen, open = not seen)."""
     import matplotlib
     matplotlib.use("Agg")
@@ -322,7 +418,7 @@ def plot_caps(rows, phases, region, filename):
             ax.plot(wrap([q[1] for q in ring], clon), [q[0] for q in ring], "k-", lw=0.8)
         ax.set_aspect(1 / np.cos(np.radians(region[0] if region else 0)))
         ax.set_xlabel("longitude"); ax.set_ylabel("latitude")
-        ax.set_title(f"{p} - SS residual (s); blue = earlier = deeper", fontsize=10)
+        ax.set_title(f"{p} - {what} (s); blue = earlier = deeper", fontsize=10)
         plt.colorbar(sc, ax=ax, shrink=0.8)
     fig.tight_layout()
     fig.savefig(filename, dpi=130)

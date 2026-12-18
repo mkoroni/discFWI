@@ -1,53 +1,63 @@
 # discFWI – where we are
 
-Updated 14 Dec 2026. Kept up to date with every push.
+Updated 18 Dec 2026. Kept up to date with every push.
 
-**Goal:** the first real-data gradient for 410 and 660 topography (iteration 0),
-for the SSA 2027 talk (Seattle, 20–24 April 2027).
-SSA abstract deadline: **13 Jan 2027** (Session 41). For the abstract, the method
-plus real precursor time shifts from one or two events is enough.
+**Goal:** real-data 410 and 660 topography from SS precursors with SPECFEM3D_GLOBE
+boundary kernels, for the SSA 2027 talk (Seattle, 20–24 April 2027).
+SSA abstract deadline: **13 Jan 2027** (Session 41). The abstract text stands; at most
+one sentence with numbers is added if the December tests work.
 
 ## Done
 
-- Pipeline steps 01–05 and the `discfwi` toolkit on GitHub; all tests pass.
-- SPECFEM3D_GLOBE (devel) compiled on Daint with GPUs.
-- PREM test on Daint (Bolivia 1994, NEX 64):
-  arrivals match PREM travel times; GPU and CPU seismograms agree to 2e-5;
-  GPU 7 s, CPU 23 min.
-- Step 04 runs on real SPECFEM output (two bugs found and fixed).
-- Region selection (NW Pacific by default) and the simulation list (03c).
-- Precursor stacks (03b) rebuilt on the established method (Shearer 1993;
-  Flanagan & Shearer 1998): SS cross-correlation alignment, 10° caps, bootstrap errors,
-  random-polarity null stacks for detection. Tested on fake data with known answers.
-- Daint build ready for kernels: `SAVE_KERNELS_BOUNDARY = .true.`; full_sh starting model
-  S20RTS + CRUST2.0 with flat 410 and 660 (`T410.dat`, `T660.dat` = zeros).
+- Pipeline steps 01–05 and the `discfwi` toolkit; all tests pass.
+- SPECFEM3D_GLOBE (devel) on Daint with GPUs; PREM test matches PREM travel times;
+  GPU and CPU agree to 2e-5. Build ready for kernels (`SAVE_KERNELS_BOUNDARY`),
+  full_sh starting model S20RTS + CRUST2.0 with flat 410 and 660.
+- SS database: 300 events (Mw 6.0–7.5, depth ≤ 75 km, 2000–2024, quiet-time rule)
+  downloaded and processed, NW Pacific bounce points (18 Dec).
+- Precursor stacks (03b) with event-level bootstrap and null test, window-SNR cut;
+  record sections and vespagrams (03d); single-station waveforms (03e).
+- 18 Dec, before the alignment fix: 18,847 traces from ~300 events,
+  S400S −1.7 ± 0.5 s (marginal: about the size of the filter ringing),
+  S670S +6.1 ± 0.5 s (likely real). **These numbers must be redone** (next item).
+- 18 Dec: **bug fixed in the SS alignment.** SS is nearly antisymmetric at 22–75 s;
+  picking each trace's largest lobe put some traces on one lobe and some on the other,
+  within and between events. Now all traces follow the cleanest trace, time 0 is the
+  centre of the stacked pulse, and whole events are flipped to one polarity.
+  Tested: data minus synthetics recovers a known +3 s at the 660 and 0 s at the 410.
+- Step 06 (synthetic stacks, data minus synthetics per cap), step 03f and
+  `specfem/submit_batch.sh` (a batch of forward runs); record length 50 min.
 
-## Now (focus: four events)
+## Now (December: 70 node hours expire 31 Dec)
 
-1. **Laptop:** apply the stacking patch, `python 03b_check_precursors.py all`.
-   Send `work/stacks/all_events.png` and `caps.png`. First real-data figure.
-2. **Daint:** forward runs for the four events with most stations, one run folder each
-   (`specfem/make_run.sh`, see `specfem/README_specfem.md`), about 4–8 node hours:
-   C201006121926A (256 stations), C201704282023A (226), C201404131236A (91), C202006181249A (73).
-3. **Laptop:** step 04 on their synthetics: real time shifts, window bias on real data.
-4. Meier comparison run: the December go/no-go.
+1. **Laptop:** `python 03b_check_precursors.py all` with the fixed alignment.
+   Compare with the numbers above. Then `python 03c_simulation_list.py`.
+2. **Daint, test run:** `python 03f_daint_batch.py`, copy the batch, then
+   `bash specfem/submit_batch.sh ~/batch1 1` (one event). Gives the real node hours per
+   run and the size of the output (`specfem/README_specfem.md`, "A batch of forward runs").
+3. **Daint, the rest:** `bash specfem/submit_batch.sh ~/batch1`, as many events as the
+   test run says fit in the 70 node hours (estimate 1–2 per run: 25–35 events).
+4. **Laptop, early January:** `python 06_compare_synthetic_stacks.py`.
+   Peaks in both stacks are SS ringing or other phases; data minus synthetics per cap
+   is what the 410 and 660 have to explain. This decides the sentence with numbers
+   in the abstract.
 
-More events, cap maps and kernels wait until step 3 shows signal.
+## Next (January–March: 1046 node hours until 31 Mar)
 
-## Next
+5. Stacked misfit: ΔT per cap from data minus synthetic stacks; adjoint source of a
+   stack fᵢ = (aᵢ/N)·f_S(t − tᵢ), with the alignment shift tᵢ and amplitude aᵢ of each
+   trace frozen. A minimal version, enough for real data.
+6. Kernel runs (one per event, or per phase), `xcombine_surf_data`, step 05:
+   the first real-data 410 and 660 gradients.
+7. Two or three topography updates with the velocity model fixed. Does the misfit go down?
 
-3. Forward runs for the events in `simulation_list.csv`, most stations first: `set_parfile.sh forward`, NEX 256, 24 GPUs.
-   Expected roughly 10–20 min.
-4. Step 04 for S670S and S400S. Look at `measurements.csv` and `time_shifts.png`.
-5. Kernel runs (one per phase), `xcombine_surf_data`, step 05:
-   the first single-event 410 and 660 kernels.
-6. All events (15–20): the first real-data gradient.
-7. Later: model update (steepest descent), iteration 1.
+Parked until after April: theory paper for stacked FWI, PP precursors, Christine Thomas's
+data, S multiples, moveout test.
 
 ## Node hours (estimates)
 
 From the NEX 64 test on 6 GPUs (7 s). Scaled to NEX 256 on 24 GPUs (6 nodes),
-45 min of seismogram. The first real forward run gives the real number.
+50 min of seismogram. The December test run gives the real number.
 
 | what | node hours |
 |---|---|
@@ -65,10 +75,10 @@ or fewer events.
 
 | when | what | node hours |
 |---|---|---|
-| December | Mindanao end to end: forward, S400S and S670S kernels. Measures the real cost. | ~10–15 |
-| by 13 Jan | SSA abstract: stacks, time shifts, first single-event kernels | 0 |
-| January–February | 15–20 events: the first real-data gradient | ~150–300 |
-| March | model update and iteration 1: does the misfit go down? | ~150–300 |
+| December | one test forward run, then forward runs for the events with most stacked traces | up to 70 |
+| by 13 Jan | SSA abstract: real stacks, data minus synthetics per cap | 0 |
+| January–February | kernels: the first real-data gradients | ~150–300 |
+| March | 2–3 topography updates: does the misfit go down? | ~150–300 |
 
 ## Open decisions (Maria)
 

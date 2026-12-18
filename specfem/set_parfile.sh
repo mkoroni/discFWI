@@ -28,7 +28,7 @@ common(){
   setp ABSORBING_CONDITIONS .false.
   setp UNDO_ATTENUATION .true.            # exact kernels with attenuation
   setp PARTIAL_PHYS_DISPERSION_ONLY .false.
-  setp RECORD_LENGTH_IN_MINUTES 45.d0     # S400S at 160 deg arrives at ~2500 s
+  setp RECORD_LENGTH_IN_MINUTES 50.d0     # SS at 160 deg arrives at ~2670 s; the stacks need +100 s and room for the taper
   setp NTSTEP_BETWEEN_OUTPUT_SAMPLE 1     # adjoint sources need the full time axis
   setp OUTPUT_SEISMOS_ASCII_TEXT .true.
   setp ROTATE_SEISMOGRAMS_RT .false.      # we rotate ourselves (step 04)

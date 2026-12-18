@@ -7,7 +7,7 @@ Change values here, not inside the scripts.
 # Folders
 # ----------------------------------------------------------------------------
 WORKDIR = "work"                  # all outputs go below this folder
-GCMT_NDK = "gcmt/jan76_dec20.ndk"     # GCMT catalogue file(s) in NDK format,
+GCMT_NDK = "gcmt/*.ndk"
                                   # from https://www.globalcmt.org/CMTfiles.html
 
 # ----------------------------------------------------------------------------
@@ -20,13 +20,13 @@ REGION = (48.0, 160.0, 15.0)
 # ----------------------------------------------------------------------------
 # Step 01: earthquakes
 # ----------------------------------------------------------------------------
-START_TIME = "2010-01-01"
-END_TIME = "2020-12-31"            # jan76_dec20.ndk ends here
-MW_MIN = 6.5
+START_TIME = "2004-01-01"
+END_TIME = "2024-12-31"
+MW_MIN = 6.0
 MW_MAX = 7.5
 DEPTH_MAX_KM = 75.0               # shallow events, as usual for SS precursors
-MAX_EVENTS = 10                   # largest events first
-MIN_EVENT_SEPARATION_DEG = 15.0   # spread the sources: no two events closer than this
+MAX_EVENTS = 40
+MIN_EVENT_SEPARATION_DEG = 5.0
 ALWAYS_INCLUDE = ["C201704282023A"]   # Mindanao 2017 (bachelor thesis event); skipped if not in the catalogue
 
 # ----------------------------------------------------------------------------
